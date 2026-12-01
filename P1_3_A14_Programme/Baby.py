@@ -23,7 +23,8 @@ SEUIL_BRUIT = 120
 NB_BRUIT_MIN = 20          # mesures bruyantes nécessaires pour parler de pleurs
 IMAGES = {"0": Image.ASLEEP, "1": Image.CONFUSED, "2": Image.ANGRY}
 
-TEMP_SEUIL = 26 #la temperature de la chambre
+TEMP_MIN = 16       #En dessous de 16 °C -> trop froid
+TEMP_MIN = 24       #À partir de 24 °C -> trop chaud
 MSG_TEMP = "0x04" 
 
 
@@ -321,13 +322,17 @@ def main():
             pleurs_precedent = ""
     main()
 
-def temperature_chambre(cle_session, seuil = TEMP_SEUIL):
+def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
 	temp = temperature()
-	if temp > seuil:
-		display.show(Image.FABULOUS)
-		music.pitch(880,150)
+	if temp > temp_min:
+		etat = "TROP_FROID"
+		display.show(IMAGE.FLOCAN)
 		if cle_session:
-			contenu = "TROP_CHAUD" + str(temp)
-			send_packet(cle_session , MSG_TEMP , contenu)
+			send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
+	elif temp >= temp_max:
+		etat = "TROP_CHAUD"
+		display.show(IMAGE.SMILE)
+else:
+	etat = "STABLE"
 
-return temp
+return temp, etat
