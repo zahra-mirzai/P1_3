@@ -332,6 +332,8 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
 	elif temp >= temp_max:
 		etat = "TROP_CHAUD"
 		display.show(IMAGE.SMILE)
+		if cle_session:
+			send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
 else:
 	etat = "STABLE"
 
