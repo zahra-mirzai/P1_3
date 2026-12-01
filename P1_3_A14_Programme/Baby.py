@@ -23,7 +23,8 @@ SEUIL_BRUIT = 120
 NB_BRUIT_MIN = 20          # mesures bruyantes nécessaires pour parler de pleurs
 IMAGES = {"0": Image.ASLEEP, "1": Image.CONFUSED, "2": Image.ANGRY}
 
-
+TEMP_SEUIL = 26 #la temperature de la chambre
+MSG_TEMP = "0x04" 
 
 
 #----------------------Entre ces pointillés c'est du code qu'on peut ajouter/ ne fait pas partie du squelette fourni par le staff UCL-------------------------------
@@ -319,3 +320,14 @@ def main():
             etat_precedent = ""        # on renvoie l'état courant au parent
             pleurs_precedent = ""
     main()
+
+def temperature_chambre(cle_session, seuil = TEMP_SEUIL):
+	temp = temperature()
+	if temp > seuil:
+		display.show(Image.FABULOUS)
+		music.pitch(880,150)
+		if cle_session:
+			contenu = "TROP_CHAUD" + str(temp)
+			send_packet(cle_session , MSG_TEMP , contenu)
+
+return temp
