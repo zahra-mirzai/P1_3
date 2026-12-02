@@ -16,8 +16,8 @@ baby_state = 0
 set_volume(100)
 nonce_counter = 0          
 milk_count = 0             
-# Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs
-list_type = ["1", "2", "3", "4", "5"]
+# Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
+list_type = ["1", "2", "3", "4", "5", "6"]         # à changer parce que dans le pdf des consignes c'est des 01, 02, 03, etc...
 
 def hashing(string):
 	"""
@@ -176,6 +176,51 @@ def respond_to_connexion_request(key):
             if type == "1" and message.isdigit():
                 return answer_challenge(key, message)
     return ""
+
+#______________________________________Fonctions ajoutées par le groupe______________________________________
+
+def claire_lune():
+    music.set_tempo(bpm=120)
+    music.play(['C', 'C', 'C', 'D', 'E'])
+    music.play(['D', 'C', 'E', 'D', 'D', 'C'])
+    music.play(['C', 'C', 'D', 'E'])
+    music.play(['D', 'C', 'E', 'D', 'C'])
+
+def frere_jaques():
+    music.set_tempo(bpm=100)
+    music.play(['C', 'D', 'E', 'C', 'C', 'D', 'E', 'C', 'E', 'F', 'G'])
+    music.play(['E', 'F', 'G'])
+
+def fais_dodo():
+    music.set_tempo(bpm=90)
+    music.play(['C', 'E', 'G', 'G', 'A', 'G', 'E', 'C', 'D', 'E', 'F', 'E', 'D', 'C'])
+
+def dodo():
+    music.set_tempo(bpm=80)
+    music.play(['G', 'G', 'A', 'B', 'B', 'A', 'G', 'E', 'G', 'G', 'A', 'B', 'A', 'G'])
+
+def twinkle():
+    music.set_tempo(bpm=100)
+    music.play(['C', 'C', 'G', 'G', 'A', 'A', 'G'])
+    music.play(['F', 'F', 'E', 'E', 'D', 'D', 'C'])
+
+def barham():
+    music.set_tempo(bpm=80)
+    music.play(['G', 'G', 'D', 'G', 'B', 'A'])
+    music.play(['G', 'G', 'D', 'G', 'A', 'G'])
+
+def harry():
+    son = ["E4:3", "E", "G", "E", "E", "G", "E", "G", "C5:", "B4:", "A", "A",
+"G", "D", "E", "F", "D", "D", "E", "F", "D", "F", "B", "A", "G", "B", "C5:"]
+
+liste_berceuse = [claire_lune(), frere_jaques(), fais_dodo(), dodo(), twinkle(), barham(), harry()]
+choisie = random.choice(liste_berceuse)
+
+while True:
+    if button_a.is_pressed():
+        for repetition in range (1, 5):
+            choisie
+#_____________________________________________________________________________________________________________________
 
 def main():
 
