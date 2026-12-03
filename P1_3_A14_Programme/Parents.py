@@ -179,6 +179,98 @@ def respond_to_connexion_request(key):
 
 #______________________________________Fonctions ajoutées par le groupe______________________________________
 
+#::::::::::::::::::::::::::::::::::::::Logos:::::::::::::::::::::::::::::::::::::::::::::::::::
+def logo_biberon():
+    display.show(Image('00900:'
+                       '09990:'
+                       '09990:'
+                       '09990:'
+                       '09990'))
+
+def bibron():
+    while True:
+        if button_a.is_pressed():
+            for i in range(5):
+                logo_biberon()
+                sleep(65)
+                display.clear()
+                sleep(65)
+				
+def logo_hot():
+    display.show(Image('09090:'
+                       '00000:'
+                       '99999:'
+                       '09900:'
+                       '09900'))
+def hot():
+    while True:
+        if button_a.is_pressed():
+            for i in range(5):
+                logo_hot()
+                sleep(65)
+                display.clear()
+                sleep(65)
+
+
+def logo_colde():
+    display.show(Image('90909:'
+                       '09990:'
+                       '99999:'
+                       '09990:'
+                       '90909'))
+def colde():
+    while True:
+        if button_a.is_pressed():
+            for i in range(5):
+                logo_colde()
+                sleep(65)
+                display.clear()
+                sleep(65)
+
+
+def logo_music():
+    display.show(Image('09999:'
+                       '09009:'
+                       '09009:'
+                       '99099:'
+                       '99099'))
+def music():
+    while True:
+        if button_a.is_pressed():
+            for i in range(5):
+                logo_music()
+                sleep(65)
+                display.clear()
+                sleep(65)
+
+
+def logo_danger():
+    display.show(Image('99999:'
+                       '09990:'
+                       '00900:'
+                       '00000:'
+                       '00900'))
+def danger():
+    while True:
+        if button_a.is_pressed():
+            for i in range(5):
+                logo_danger()
+                sleep(65)
+                display.clear()
+                sleep(65)
+
+
+
+def stable():
+    while True:
+        if button_a.is_pressed():
+            for i in range(5):
+                display.show(Image.YES)
+                sleep(65)
+                display.clear()
+                sleep(65)
+stable()
+#::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 def jouer_berceuse():
     if connexion_key:
