@@ -12,8 +12,9 @@ connexion_key = None
 nonce_list = set()         
 dernier_recu = 0           
 nonce_counter = 0          
-milk_count = 0             
-# Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
+milk_count = 0   
+
+# Types : 01 connexion, 02 confirmation, 03 état d'éveil, 04 lait, 05 pleurs, 06 berceuse
 list_type = ["01", "02", "03", "04", "05", "06"]
 dernier_etat = 0
 
@@ -26,6 +27,8 @@ IMAGES = {"0": Image.ASLEEP, "1": Image.CONFUSED, "2": Image.ANGRY}
 
 TEMP_MIN = 16       #En dessous de 16 °C -> trop froid
 TEMP_MAX = 24       #À partir de 24 °C -> trop chaud
+dernier_etat_temp = ""
+dernier_envoi_temp = -30000
 MSG_TEMP = "0x04" 
 
 
@@ -60,16 +63,15 @@ def hashing(string):
 		:return (int): entier signé de 32 bits représentant 'value'
 		"""
 		value = value % (2 ** 32)
-		if value >= 2**31:
+		if value >= 2 **3 1:
 			value = value - 2 ** 32
-		value = int(value)
-		return value
+		return int(value)
 
 	if string:
 		x = ord(string[0]) << 7
 		m = 1000003
 		for c in string:
-			x = to_32((x*m) ^ ord(c))
+			x = to_32((x * m) ^ ord(c))
 		x ^= len(string)
 		if x == -1:
 			x = -2
@@ -204,6 +206,16 @@ def establish_connexion(key):
                 return challenge_response
     return ""
 
+def jouer_berceuse():
+	melodies = [
+        (100, ['C4:4', 'C4:4', 'G4:4', 'G4:4', 'A4:4', 'A4:4', 'G4:8']),
+        (90, ['C4:4', 'E4:4', 'G4:4', 'G4:4', 'A4:4', 'G4:4', 'E4:8']),
+        (80, ['G4:4', 'G4:4', 'A4:4', 'B4:4', 'B4:4', 'A4:4', 'G4:8']),
+    ]
+    bpm, notes = random.choice(melodies)
+    music.set_tempo(bpm=bpm)
+    music.play(notes, wait=False)
+
 # --------------------------------- Fonctions ajoutées par notre groupe --------------------------------------
 def handle_incoming():
     """Lit la radio et mémorise la quantité de lait envoyée par le parent."""
@@ -217,6 +229,29 @@ def handle_incoming():
                 milk_count = int(message)
             if type == "06":
                 jouer_berceuse()
+
+def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
+	global dernier_etat_temp, dernier_envoi_temp
+    temp = temperature()
+	if temp < temp_min:
+        etat = "TROP_FROID"
+        display.show(Image.SNOWFLAKE)
+    elif temp >= temp_max:
+        etat = "TROP_CHAUD"
+        display.show(Image.HOT)
+    else:
+        etat = "STABLE"
+    maintenant = running_time()
+    # Envoie l'alerte si l'état change ou toutes les 20 secondes tant qu'il y a un problème
+    if etat in ("TROP_FROID", "TROP_CHAUD"):
+        if (etat != dernier_etat_temp or maintenant - dernier_envoi_temp > 20000) and cle_session:
+            send_packet(cle_session, MSG_TEMP, etat + ":" + str(temp))
+            dernier_etat_temp = etat
+            dernier_envoi_temp = maintenant
+    else:
+        dernier_etat_temp = "STABLE"
+
+    return temp, etat
 
 def analyze():
     """
@@ -293,23 +328,6 @@ def jouer_berceuse():
         choisie()
 
 #---------------------------------------------------------------------------------------------------------
-
-def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
-    temp = temperature()
-    if temp > temp_min:
-        etat = "TROP_FROID"
-        display.show(Image.FLOCAN)
-        if cle_session:
-            send_packet(cle_session, MSG_TEMP, etat + ":" +str(temp))
-    elif temp >= temp_max:
-        etat = "TROP_CHAUD"
-        display.show(Image.SMILE)
-        if cle_session:
-            send_packet(cle_session, MSG_TEMP, etat + ":" +str(temp))
-        else:
-            etat = "STABLE"
-
-        return temp, etat
 
 def main():
     global connexion_key, dernier_recu
