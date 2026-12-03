@@ -240,12 +240,14 @@ def handle_incoming():
             dernier_recu = running_time()
             if type == "04" and message.isdigit():
                 milk_count = int(message)
+				sleep(300)
             if type == "06":
                 jouer_berceuse()
 
 def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
     global dernier_etat_temp, dernier_envoi_temp
     temp = temperature()
+	
     if temp < temp_min:
         etat = "TROP_FROID"
         display.show(Image.SNOWFLAKE)
@@ -347,6 +349,7 @@ def main():
     global connexion_key, dernier_recu
     radio.on()
     display.show(Image.HEART_SMALL)
+	
     reponse = ""
     while reponse == "":
         nonce_list.clear()
@@ -359,14 +362,22 @@ def main():
     while True:
         etat, pleurs = analyze()
         display.show(IMAGES[etat])      # À FAIRE : rassurer le bébé (son doux)
+
+
+		if etat_temp == "STABLE":
+			display.show(IMAGES[etat])
+		rassurer_bebe(etat)  
+		
         if etat != etat_precedent:
             send_packet(connexion_key, "03", etat)
             etat_precedent = etat
+			
         if pleurs != pleurs_precedent:
             send_packet(connexion_key, "05", pleurs)
             pleurs_precedent = pleurs
    
         if running_time() - dernier_recu > 30000:
+			display.show(IMAGE.NO)
             reponse = ""
             while reponse == "":
                 nonce_list.clear()
