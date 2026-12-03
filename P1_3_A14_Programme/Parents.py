@@ -93,14 +93,14 @@ def send_packet(key, type, content):
            (str) content:   Données à envoyer
 	:return none
     """
-	global nonce_counter
-	nonce_counter += 1    #donc direct le premier msg a un nonce de 1
-	nonce = str(nonce_counter)   
-	contenu = nonce + ":" + content
-	packet = type + "|" + str(len(contenu)) + "|" + contenu      # version clair de packet
-	if key:                                                     # si il y a une clé alors on chiffre sinon on envoie tel quel et du côté parent on le reçoit tel quel
-		packet = vigenere(packet, key)                           # version brouillée de packet
-	radio.send(packet)
+    global nonce_counter
+    nonce_counter += 1    #donc direct le premier msg a un nonce de 1
+    nonce = str(nonce_counter)   
+    contenu = nonce + ":" + content
+    packet = type + "|" + str(len(contenu)) + "|" + contenu      # version clair de packet
+    if key:                                                     # si il y a une clé alors on chiffre sinon on envoie tel quel et du côté parent on le reçoit tel quel
+        packet = vigenere(packet, key)                           # version brouillée de packet
+    radio.send(packet)
 
 #Unpack the packet, check the validity and return the type, length and content
 def unpack_data(encrypted_packet, key):
@@ -114,7 +114,7 @@ def unpack_data(encrypted_packet, key):
             (int)length:           Longueur de la donnée en caractères
             (str) message:         Données reçue
     """
-	if key:
+    if key:
         paquet_clair = vigenere(encrypted_packet, key, decryption=True)
     else:
         paquet_clair = encrypted_packet
@@ -135,7 +135,7 @@ def receive_packet(packet_received, key):
             (int)lenght:           Longueur de la donnée en caractère
             (str) message:         Données reçue
     """
-	type, longueur, contenu = unpack_data(packet_received, key)
+    type, longueur, contenu = unpack_data(packet_received, key)
     if type == "" or type not in list_type:
         return "", "", ""
     if ":" not in contenu:
@@ -155,7 +155,7 @@ def calculate_challenge_response(challenge):
     :param (str) challenge:            Challenge reçu
 	:return (srt)challenge_response:   Réponse au challenge
     """
-	random.seed(int(challenge))
+    random.seed(int(challenge))
     challenge_response = random.randint(0, 999999)   # mêmes bornes des deux côtés
     return str(challenge_response)
 
@@ -168,7 +168,7 @@ def respond_to_connexion_request(key):
     :param (str) key:                   Clé de chiffrement
 	:return (srt) challenge_response:   Réponse au challenge
     """
-	debut = running_time()
+    debut = running_time()
     while running_time() - debut < 3000:
         paquet = radio.receive()
         if paquet is not None:
@@ -179,49 +179,85 @@ def respond_to_connexion_request(key):
 
 #______________________________________Fonctions ajoutées par le groupe______________________________________
 
-def claire_lune():
-    music.set_tempo(bpm=120)
-    music.play(['C', 'C', 'C', 'D', 'E'])
-    music.play(['D', 'C', 'E', 'D', 'D', 'C'])
-    music.play(['C', 'C', 'D', 'E'])
-    music.play(['D', 'C', 'E', 'D', 'C'])
 
-def frere_jaques():
-    music.set_tempo(bpm=100)
-    music.play(['C', 'D', 'E', 'C', 'C', 'D', 'E', 'C', 'E', 'F', 'G'])
-    music.play(['E', 'F', 'G'])
+def jouer_berceuse():
+    if connexion_key:
+        send_packet(connexion_key, "6", "1")
+        display.show(Image.MUSIC_QUAVER)
+        sleep(400)
+        etat_bebe(str(baby_state))
 
-def fais_dodo():
-    music.set_tempo(bpm=90)
-    music.play(['C', 'E', 'G', 'G', 'A', 'G', 'E', 'C', 'D', 'E', 'F', 'E', 'D', 'C'])
+def etat_bebe(etat):
+    if etat == "0":
+        display.show(Image.ASLEEP)
+    elif etat == "1":
+        display.show(Image.CONFUSED)
+    elif etat == "2":
+        display.show(Image.ANGRY)
+        
+def radio_parent():
+    global baby_state
+    paquet = radio.receive()
+    if paquet is not None:
+        cle_utilisee = connexion_key if connexion_key else key
+        type, longueur, message = receive_packet(paquet, cle_utilisee)
+        if type != "":
+            if type == "3" and message in ["0", "1", "2"]:
+                baby_state = int(message)
+                etat_bebe(message)
+                if message == "2":
+                    music.play(music.BA_DING, wait=False)
+            elif type == "5":
+                if message == "1":
+                    display.show(Image.SAD)
+                    music.play(music.WAWAWAWAA, wait=False)
+                else:
+                    etat_bebe(str(baby_state))
+                    
+def compter_biberons():
+    global milk_count
+    if (button_a.was_pressed() and button_b.was_pressed()) or (button_a.is_pressed() and button_b.is_pressed()):
+        milk_count = 0
+        display.show(milk_count)
+        if connexion_key:
+            send_packet(connexion_key, "4", str(milk_count))
+        sleep(400)
+        etat_bebe(str(baby_state))
+    elif button_a.was_pressed():
+        milk_count += 1
+        display.show(milk_count)
+        if connexion_key:
+            send_packet(connexion_key, "4", str(milk_count))
+        sleep(300)
+        etat_bebe(str(baby_state))
+    elif button_b.was_pressed():
+        if milk_count > 0:
+            milk_count -= 1
+        display.show(milk_count)
+        if connexion_key:
+            send_packet(connexion_key, "4", str(milk_count))
+        sleep(300)
+        etat_bebe(str(baby_state))
+    elif accelerometer.was_gesture("shake"):
+        display.show(milk_count)
+        sleep(500)
+        etat_bebe(str(baby_state))
 
-def dodo():
-    music.set_tempo(bpm=80)
-    music.play(['G', 'G', 'A', 'B', 'B', 'A', 'G', 'E', 'G', 'G', 'A', 'B', 'A', 'G'])
 
-def twinkle():
-    music.set_tempo(bpm=100)
-    music.play(['C', 'C', 'G', 'G', 'A', 'A', 'G'])
-    music.play(['F', 'F', 'E', 'E', 'D', 'D', 'C'])
-
-def barham():
-    music.set_tempo(bpm=80)
-    music.play(['G', 'G', 'D', 'G', 'B', 'A'])
-    music.play(['G', 'G', 'D', 'G', 'A', 'G'])
-
-def harry():
-    son = ["E4:3", "E", "G", "E", "E", "G", "E", "G", "C5:", "B4:", "A", "A",
-"G", "D", "E", "F", "D", "D", "E", "F", "D", "F", "B", "A", "G", "B", "C5:"]
-
-liste_berceuse = [claire_lune(), frere_jaques(), fais_dodo(), dodo(), twinkle(), barham(), harry()]
-choisie = random.choice(liste_berceuse)
-
-while True:
-    if button_a.is_pressed():
-        for repetition in range (1, 5):
-            choisie
-#_____________________________________________________________________________________________________________________
+#_____________________________________________MAIN (lancement du programme complet)_______________________________________________________________________
 
 def main():
+    display.show(Image.HOUSE)
+    while not connexion_established:
+        respond_to_connexion_request(key)
+        sleep(100)
+    etat_bebe(str(baby_state))
+    while True:
+        radio_parent()
+        compter_biberons()
+        if pin_logo.is_touched():
+            jouer_berceuse()
+        
+        
 
 main()
