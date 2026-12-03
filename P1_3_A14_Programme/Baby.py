@@ -13,8 +13,8 @@ nonce_list = set()
 dernier_recu = 0           
 nonce_counter = 0          
 milk_count = 0             
-# Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs
-list_type = ["1", "2", "3", "4", "5"]
+# Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
+list_type = ["1", "2", "3", "4", "5", "6"]
 
 # Seuils de détection : À CALIBRER si nécessaire
 SEUIL_MOUVEMENT = 300      
@@ -175,7 +175,7 @@ def unpack_data(encrypted_packet, key):
             (int)lenght:           Longueur de la donnée en caractères
             (str) message:         Données reçues
     """
-	if key:
+    if key:
         paquet_clair = vigenere(encrypted_packet, key, decryption=True)
     else:
         paquet_clair = encrypted_packet
@@ -198,7 +198,7 @@ def receive_packet(packet_received, key):
             (int)lenght:           Longueur de la donnée en caractère
             (str) message:         Données reçue
     """
-	type, longueur, contenu = unpack_data(packet_received, key)
+    type, longueur, contenu = unpack_data(packet_received, key)
     if type == "" or type not in list_type:
         return "", "", ""
     if ":" not in contenu:
@@ -219,7 +219,7 @@ def calculate_challenge_response(challenge):
     :param (str) challenge:            Challenge reçu
 	:return (srt)challenge_response:   Réponse au challenge
     """
-	random.seed(int(challenge))
+    random.seed(int(challenge))
     challenge_response = random.randint(0, 999999)   # mêmes bornes des deux côtés
     return str(challenge_response)
     
@@ -232,7 +232,7 @@ def establish_connexion(key):
     :param (str) key:                  Clé de chiffrement
 	:return (srt)challenge_response:   Réponse au challenge
     """
-	challenge = str(random.randint(0, 999999))
+    challenge = str(random.randint(0, 999999))
     challenge_response = calculate_challenge_response(challenge)
     send_packet(key, "1", challenge)
     debut = running_time()
@@ -253,8 +253,10 @@ def handle_incoming():
         type, longueur, message = receive_packet(paquet, connexion_key)
         if type != "":
             dernier_recu = running_time()
-        if type == "4" and message.isdigit():
-            milk_count = int(message)
+            if type == "4" and message.isdigit():
+                milk_count = int(message)
+            if type == "6":
+                jouer_berceuse()
 
 def analyze():
     """
@@ -287,9 +289,52 @@ def analyze():
     if mouvements > 5:
         return "1", pleurs
     return "0", pleurs
+
+def claire_lune():
+    music.set_tempo(bpm=120)
+    music.play(['C', 'C', 'C', 'D', 'E'])
+    music.play(['D', 'C', 'E', 'D', 'D', 'C'])
+    music.play(['C', 'C', 'D', 'E'])
+    music.play(['D', 'C', 'E', 'D', 'C'])
+
+def frere_jaques():
+    music.set_tempo(bpm=100)
+    music.play(['C', 'D', 'E', 'C', 'C', 'D', 'E', 'C', 'E', 'F', 'G'])
+    music.play(['E', 'F', 'G'])
+
+def fais_dodo():
+    music.set_tempo(bpm=90)
+    music.play(['C', 'E', 'G', 'G', 'A', 'G', 'E', 'C', 'D', 'E', 'F', 'E', 'D', 'C'])
+
+def dodo():
+    music.set_tempo(bpm=80)
+    music.play(['G', 'G', 'A', 'B', 'B', 'A', 'G', 'E', 'G', 'G', 'A', 'B', 'A', 'G'])
+
+def twinkle():
+    music.set_tempo(bpm=100)
+    music.play(['C', 'C', 'G', 'G', 'A', 'A', 'G'])
+    music.play(['F', 'F', 'E', 'E', 'D', 'D', 'C'])
+
+def barham():
+    music.set_tempo(bpm=80)
+    music.play(['G', 'G', 'D', 'G', 'B', 'A'])
+    music.play(['G', 'G', 'D', 'G', 'A', 'G'])
+
+def harry():
+    music.set_tempo(bpm=100)
+    son = ["E4:3", "E", "G", "E", "E", "G", "E", "G", "C5:", "B4:", "A", "A",
+    "G", "D", "E", "F", "D", "D", "E", "F", "D", "F", "B", "A", "G", "B", "C5:"]
+    music.play(son)
+
+def jouer_berceuse():
+    liste_berceuse = [claire_lune, frere_jaques, fais_dodo, dodo, twinkle, barham, harry]
+    choisie = random.choice(liste_berceuse)
+    for repetition in range(4):
+        choisie()
+
 #---------------------------------------------------------------------------------------------------------
 def main():
-	global connexion_key, dernier_recu
+    global connexion_key, dernier_recu
     radio.on()
     display.show(Image.HEART_SMALL)
     reponse = ""
@@ -320,21 +365,23 @@ def main():
             dernier_recu = running_time()
             etat_precedent = ""        # on renvoie l'état courant au parent
             pleurs_precedent = ""
-    main()
+
 
 def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
-	temp = temperature()
-	if temp > temp_min:
-		etat = "TROP_FROID"
-		display.show(IMAGE.FLOCAN)
-		if cle_session:
-			send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
-	elif temp >= temp_max:
-		etat = "TROP_CHAUD"
-		display.show(IMAGE.SMILE)
-		if cle_session:
-			send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
-else:
-	etat = "STABLE"
+    temp = temperature()
+    if temp > temp_min:
+        etat = "TROP_FROID"
+        display.show(IMAGE.FLOCAN)
+        if cle_session:
+            send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
+    elif temp >= temp_max:
+        etat = "TROP_CHAUD"
+        display.show(IMAGE.SMILE)
+        if cle_session:
+            send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
+        else:
+            etat = "STABLE"
 
-return temp, etat
+        return temp, etat
+
+main()
