@@ -25,8 +25,8 @@ SEUIL_BRUIT = 120
 NB_BRUIT_MIN = 20          # mesures bruyantes nécessaires pour parler de pleurs
 IMAGES = {"0": Image.ASLEEP, "1": Image.CONFUSED, "2": Image.ANGRY}
 
-TEMP_MIN = 16       #En dessous de 16 °C -> trop froid
-TEMP_MAX = 24       #À partir de 24 °C -> trop chaud
+TEMP_MIN = 15       #En dessous de 15 °C -> trop froid
+TEMP_MAX = 25       #À partir de 25 °C -> trop chaud
 dernier_etat_temp = ""
 dernier_envoi_temp = -30000
 MSG_TEMP = "0x04" 
@@ -63,7 +63,7 @@ def hashing(string):
 		:return (int): entier signé de 32 bits représentant 'value'
 		"""
 		value = value % (2 ** 32)
-		if value >= 2 **3 1:
+		if value >= 2 **31:
 			value = value - 2 ** 32
 		return int(value)
 
@@ -207,7 +207,7 @@ def establish_connexion(key):
     return ""
 
 def jouer_berceuse():
-	melodies = [
+    melodies = [
         (100, ['C4:4', 'C4:4', 'G4:4', 'G4:4', 'A4:4', 'A4:4', 'G4:8']),
         (90, ['C4:4', 'E4:4', 'G4:4', 'G4:4', 'A4:4', 'G4:4', 'E4:8']),
         (80, ['G4:4', 'G4:4', 'A4:4', 'B4:4', 'B4:4', 'A4:4', 'G4:8']),
@@ -231,9 +231,9 @@ def handle_incoming():
                 jouer_berceuse()
 
 def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
-	global dernier_etat_temp, dernier_envoi_temp
+    global dernier_etat_temp, dernier_envoi_temp
     temp = temperature()
-	if temp < temp_min:
+    if temp < temp_min:
         etat = "TROP_FROID"
         display.show(Image.SNOWFLAKE)
     elif temp >= temp_max:

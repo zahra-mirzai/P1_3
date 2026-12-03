@@ -60,7 +60,7 @@ def vigenere(message, key, decryption=False):
 
     for i, char in enumerate(str(message)):
         #Letters encryption/decryption
-		key_index = i % key_length
+        key_index = i % key_length
         if char.isalpha():
             if decryption:
                 modified_char = chr((ord(char.upper()) - key_as_int[key_index] + 26) % 26 + ord('A'))
@@ -167,7 +167,7 @@ def answer_challenge(key, challenge):
     challenge_response = calculate_challenge_response(challenge)
     send_packet(key, "02", hashing(challenge_response))
     connexion_key = key + challenge_response
-	connexion_established = True
+    connexion_established = True
     return challenge_response
 
 #Respond to a connexion request by sending the hash value of the number received
@@ -179,6 +179,7 @@ def respond_to_connexion_request(key):
     :param (str) key:                   Clé de chiffrement
 	:return (srt) challenge_response:   Réponse au challenge
     """
+    nonce_list.clear()
     debut = running_time()
     while running_time() - debut < 3000:
         paquet = radio.receive()
@@ -193,7 +194,7 @@ def respond_to_connexion_request(key):
 #::::::::::::::::::::::::::::::::::::::Logos:::::::::::::::::::::::::::::::::::::::::::::::::::
 def clignoter_image(image, repetitions = 5):
 	for _ in range(repetitions):
-		display.show(img)
+		display.show(image)
 		sleep(65)
 		display.clear()
 		sleep(65)
@@ -206,7 +207,7 @@ def logo_biberon():
                        '09990:'
                        '09990'))
 
-def bibron():
+def biberon():
     while True:
         if button_a.is_pressed():
             for i in range(5):
@@ -231,17 +232,17 @@ def hot():
                 sleep(65)
 
 
-def logo_colde():
+def logo_cold():
     display.show(Image('90909:'
                        '09990:'
                        '99999:'
                        '09990:'
                        '90909'))
-def colde():
+def cold():
     while True:
         if button_a.is_pressed():
             for i in range(5):
-                logo_colde()
+                logo_cold()
                 sleep(65)
                 display.clear()
                 sleep(65)
@@ -288,7 +289,7 @@ def stable():
                 sleep(65)
                 display.clear()
                 sleep(65)
-stable()
+
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 def jouer_berceuse():
@@ -310,30 +311,29 @@ def radio_parent():
     global baby_state, milk_count
     paquet = radio.receive()
     if paquet is not None:
-        cle_utilisee = connexion_key if connexion_key else key
-        type, longueur, message = receive_packet(paquet, cle_utilisee)
+        type, longueur, message = receive_packet(paquet, connexion_key)
         if type != "":
             if type == "03" and message in ["0", "1", "2"]:
                 baby_state = int(message)
                 etat_bebe(message)
                 if message == "2":
                     music.play(music.BA_DING, wait=False)
-			elif type == "04" and message.isdigit():
-				milk_count = int(message)
+            elif type == "04" and message.isdigit():
+                milk_count = int(message)
             elif type == "05":
                 if message == "1":
                     display.show(Image.SAD)
                     music.play(music.WAWAWAWAA, wait=False)
                 else:
                     etat_bebe(str(baby_state))
-			elif type == "07":
+            elif type == "07":
                 if message.startswith("TROP_CHAUD"):
                     logo_hot()
                     music.play(music.BA_DING, wait=False)
                     sleep(600)
                     etat_bebe(str(baby_state))
                 elif message.startswith("TROP_FROID"):
-                    logo_colde()
+                    logo_cold()
                     music.play(music.BA_DING, wait=False)
                     sleep(600)
                     etat_bebe(str(baby_state))
@@ -373,11 +373,16 @@ def compter_biberons():
 #_____________________________________________MAIN (lancement du programme complet)_______________________________________________________________________
 
 def main():
-	global connexion_established
+    global connexion_established
     display.show(Image.HOUSE)
+    radio.on()
     while not connexion_established:
-        respond_to_connexion_request(key)
-        sleep(100)
+        reponse = respond_to_connexion_request(key)
+        if reponse != "":
+            connexion_key = key + reponse
+            connexion_established = True
+        else:
+            sleep(100)
     etat_bebe(str(baby_state))
     while True:
         radio_parent()
