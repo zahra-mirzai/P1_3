@@ -15,7 +15,8 @@ nonce_counter = 0
 milk_count = 0   
 
 # Types : 01 connexion, 02 confirmation, 03 état d'éveil, 04 lait, 05 pleurs, 06 berceuse
-list_type = ["01", "02", "03", "04", "05", "06"]
+list_type = ["01", "02", "03", "04", "05", "06", "07"]
+MSG_TEMP = "07"
 dernier_etat = 0
 
 # Seuils de détection : À CALIBRER si nécessaire
@@ -29,6 +30,7 @@ TEMP_MIN = 15       #En dessous de 15 °C -> trop froid
 TEMP_MAX = 25       #À partir de 25 °C -> trop chaud
 dernier_etat_temp = ""
 dernier_envoi_temp = -30000
+dernier_son_apaisement = -10000
 MSG_TEMP = "0x04" 
 
 
@@ -63,7 +65,7 @@ def hashing(string):
 		:return (int): entier signé de 32 bits représentant 'value'
 		"""
 		value = value % (2 ** 32)
-		if value >= 2 **31:
+		if value >= 2 ** 31:
 			value = value - 2 ** 32
 		return int(value)
 
@@ -205,6 +207,17 @@ def establish_connexion(key):
             if type != "" and message == hashing(challenge_response):
                 return challenge_response
     return ""
+
+def rassurer_bebe(etat):
+	"""
+    Joue une courte mélodie apaisante non bloquante lorsque le bébé est agité ou très agité.
+    """
+	global dernier_son_apaisement
+	maintenant = running_time()
+	if etat in ("1","2") and maintenant - dernier_son_apaisement > 8000:
+		music.set_tempo(bpm = 80)
+		music.play(['C4:2', 'E4:2', 'G4:4'], wait=False)
+		dernier_son_apaisement = maintenant
 
 def jouer_berceuse():
     melodies = [
