@@ -4,7 +4,7 @@ import random
 import music
 
 #Can be used to filter the communication, only the ones with the same parameters will receive messages
-radio.config(group=23, channel=2, address=0x11111111)
+radio.config(group=14, channel=2, address=0x11111111)
 #default : channel=7 (0-83), address = 0x75626974, group = 0 (0-255)
 
 radio.on()
@@ -17,7 +17,7 @@ set_volume(100)
 nonce_counter = 0          
 milk_count = 0             
 # Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
-list_type = ["1", "2", "3", "4", "5", "6"]         # à changer parce que dans le pdf des consignes c'est des 01, 02, 03, etc...
+list_type = ["01", "02", "03", "04", "05", "06"]         # à changer parce que dans le pdf des consignes c'est des 01, 02, 03, etc...
 
 def hashing(string):
 	"""
@@ -159,6 +159,17 @@ def calculate_challenge_response(challenge):
     challenge_response = random.randint(0, 999999)   # mêmes bornes des deux côtés
     return str(challenge_response)
 
+def answer_challenge(key, challenge):
+    """
+    Répond à un challenge déjà reçu : envoie le hash de la réponse (chiffré avec
+    le mot de passe) et fixe la clé de session. Retourne la réponse au challenge.
+    """
+    global connexion_key
+    challenge_response = calculate_challenge_response(challenge)
+    send_packet(key, "02", hashing(challenge_response))
+    connexion_key = key + challenge_response
+    return challenge_response
+
 #Respond to a connexion request by sending the hash value of the number received
 def respond_to_connexion_request(key):
     """
@@ -173,7 +184,7 @@ def respond_to_connexion_request(key):
         paquet = radio.receive()
         if paquet is not None:
             type, longueur, message = receive_packet(paquet, key)
-            if type == "1" and message.isdigit():
+            if type == "01" and message.isdigit():
                 return answer_challenge(key, message)
     return ""
 
@@ -274,7 +285,7 @@ stable()
 
 def jouer_berceuse():
     if connexion_key:
-        send_packet(connexion_key, "6", "1")
+        send_packet(connexion_key, "06", "1")
         display.show(Image.MUSIC_QUAVER)
         sleep(400)
         etat_bebe(str(baby_state))
@@ -294,12 +305,12 @@ def radio_parent():
         cle_utilisee = connexion_key if connexion_key else key
         type, longueur, message = receive_packet(paquet, cle_utilisee)
         if type != "":
-            if type == "3" and message in ["0", "1", "2"]:
+            if type == "03" and message in ["0", "1", "2"]:
                 baby_state = int(message)
                 etat_bebe(message)
                 if message == "2":
                     music.play(music.BA_DING, wait=False)
-            elif type == "5":
+            elif type == "05":
                 if message == "1":
                     display.show(Image.SAD)
                     music.play(music.WAWAWAWAA, wait=False)
@@ -312,14 +323,14 @@ def compter_biberons():
         milk_count = 0
         display.show(milk_count)
         if connexion_key:
-            send_packet(connexion_key, "4", str(milk_count))
+            send_packet(connexion_key, "04", str(milk_count))
         sleep(400)
         etat_bebe(str(baby_state))
     elif button_a.was_pressed():
         milk_count += 1
         display.show(milk_count)
         if connexion_key:
-            send_packet(connexion_key, "4", str(milk_count))
+            send_packet(connexion_key, "04", str(milk_count))
         sleep(300)
         etat_bebe(str(baby_state))
     elif button_b.was_pressed():
@@ -327,7 +338,7 @@ def compter_biberons():
             milk_count -= 1
         display.show(milk_count)
         if connexion_key:
-            send_packet(connexion_key, "4", str(milk_count))
+            send_packet(connexion_key, "04", str(milk_count))
         sleep(300)
         etat_bebe(str(baby_state))
     elif accelerometer.was_gesture("shake"):

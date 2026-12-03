@@ -4,7 +4,7 @@ import random
 import music
 
 #Can be used to filter the communication, only the ones with the same parameters will receive messages
-radio.config(group=23, channel=2, address=0x11111111)
+radio.config(group=14, channel=2, address=0x11111111)
 #default : channel=7 (0-83), address = 0x75626974, group = 0 (0-255)
 
 key = "KEYWORD"            
@@ -14,7 +14,7 @@ dernier_recu = 0
 nonce_counter = 0          
 milk_count = 0             
 # Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
-list_type = ["1", "2", "3", "4", "5", "6"]
+list_type = ["01", "02", "03", "04", "05", "06"]
 dernier_etat = 0
 
 # Seuils de détection : À CALIBRER si nécessaire
@@ -194,7 +194,7 @@ def establish_connexion(key):
     """
     challenge = str(random.randint(0, 999999))
     challenge_response = calculate_challenge_response(challenge)
-    send_packet(key, "1", challenge)
+    send_packet(key, "01", challenge)
     debut = running_time()
     while running_time() - debut < 3000:
         paquet = radio.receive()
@@ -213,9 +213,9 @@ def handle_incoming():
         type, longueur, message = receive_packet(paquet, connexion_key)
         if type != "":
             dernier_recu = running_time()
-            if type == "4" and message.isdigit():
+            if type == "04" and message.isdigit():
                 milk_count = int(message)
-            if type == "6":
+            if type == "06":
                 jouer_berceuse()
 
 def analyze():
@@ -293,39 +293,6 @@ def jouer_berceuse():
         choisie()
 
 #---------------------------------------------------------------------------------------------------------
-def main():
-    global connexion_key, dernier_recu
-    radio.on()
-    display.show(Image.HEART_SMALL)
-    reponse = ""
-    while reponse == "":
-        nonce_list.clear()
-        reponse = establish_connexion(key)
-    connexion_key = key + reponse
-    dernier_recu = running_time()
-
-    etat_precedent = ""
-    pleurs_precedent = ""
-    while True:
-        etat, pleurs = analyze()
-        display.show(IMAGES[etat])      # À FAIRE : rassurer le bébé (son doux)
-        if etat != etat_precedent:
-            send_packet(connexion_key, "3", etat)
-            etat_precedent = etat
-        if pleurs != pleurs_precedent:
-            send_packet(connexion_key, "5", pleurs)
-            pleurs_precedent = pleurs
-   
-        if running_time() - dernier_recu > 30000:
-            reponse = ""
-            while reponse == "":
-                nonce_list.clear()
-                reponse = establish_connexion(key)
-            connexion_key = key + reponse
-            dernier_recu = running_time()
-            etat_precedent = ""        # on renvoie l'état courant au parent
-            pleurs_precedent = ""
-
 
 def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
     temp = temperature()
@@ -343,5 +310,39 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
             etat = "STABLE"
 
         return temp, etat
+
+def main():
+    global connexion_key, dernier_recu
+    radio.on()
+    display.show(Image.HEART_SMALL)
+    reponse = ""
+    while reponse == "":
+        nonce_list.clear()
+        reponse = establish_connexion(key)
+    connexion_key = key + reponse
+    dernier_recu = running_time()
+
+    etat_precedent = ""
+    pleurs_precedent = ""
+    while True:
+        etat, pleurs = analyze()
+        display.show(IMAGES[etat])      # À FAIRE : rassurer le bébé (son doux)
+        if etat != etat_precedent:
+            send_packet(connexion_key, "03", etat)
+            etat_precedent = etat
+        if pleurs != pleurs_precedent:
+            send_packet(connexion_key, "05", pleurs)
+            pleurs_precedent = pleurs
+   
+        if running_time() - dernier_recu > 30000:
+            reponse = ""
+            while reponse == "":
+                nonce_list.clear()
+                reponse = establish_connexion(key)
+            connexion_key = key + reponse
+            dernier_recu = running_time()
+            etat_precedent = ""        # on renvoie l'état courant au parent
+            pleurs_precedent = ""
+
 
 main()
