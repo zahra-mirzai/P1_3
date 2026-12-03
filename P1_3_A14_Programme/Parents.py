@@ -38,16 +38,15 @@ def hashing(string):
 		:return (int): entier signé de 32 bits représentant 'value'
 		"""
 		value = value % (2 ** 32)
-		if value >= 2**31:
+		if value >= 2 ** 31:
 			value = value - 2 ** 32
-		value = int(value)
-		return value
+		return int(value)
 
 	if string:
 		x = ord(string[0]) << 7
 		m = 1000003
 		for c in string:
-			x = to_32((x*m) ^ ord(c))
+			x = to_32((x * m) ^ ord(c))
 		x ^= len(string)
 		if x == -1:
 			x = -2
@@ -61,8 +60,8 @@ def vigenere(message, key, decryption=False):
 
     for i, char in enumerate(str(message)):
         #Letters encryption/decryption
+		key_index = i % key_length
         if char.isalpha():
-            key_index = i % key_length
             if decryption:
                 modified_char = chr((ord(char.upper()) - key_as_int[key_index] + 26) % 26 + ord('A'))
             else : 
@@ -164,10 +163,11 @@ def answer_challenge(key, challenge):
     Répond à un challenge déjà reçu : envoie le hash de la réponse (chiffré avec
     le mot de passe) et fixe la clé de session. Retourne la réponse au challenge.
     """
-    global connexion_key
+    global connexion_key, connexion_established
     challenge_response = calculate_challenge_response(challenge)
     send_packet(key, "02", hashing(challenge_response))
     connexion_key = key + challenge_response
+	connexion_established = True
     return challenge_response
 
 #Respond to a connexion request by sending the hash value of the number received
@@ -191,6 +191,14 @@ def respond_to_connexion_request(key):
 #______________________________________Fonctions ajoutées par le groupe______________________________________
 
 #::::::::::::::::::::::::::::::::::::::Logos:::::::::::::::::::::::::::::::::::::::::::::::::::
+def clignoter_image(image, repetitions = 5):
+	for _ in range(repetitions):
+		display.show(img)
+		sleep(65)
+		display.clear()
+		sleep(65)
+		
+	
 def logo_biberon():
     display.show(Image('00900:'
                        '09990:'
@@ -299,7 +307,7 @@ def etat_bebe(etat):
         display.show(Image.ANGRY)
         
 def radio_parent():
-    global baby_state
+    global baby_state, milk_count
     paquet = radio.receive()
     if paquet is not None:
         cle_utilisee = connexion_key if connexion_key else key
@@ -310,12 +318,27 @@ def radio_parent():
                 etat_bebe(message)
                 if message == "2":
                     music.play(music.BA_DING, wait=False)
+			elif type == "04" and message.isdigit():
+				milk_count = int(message)
             elif type == "05":
                 if message == "1":
                     display.show(Image.SAD)
                     music.play(music.WAWAWAWAA, wait=False)
                 else:
                     etat_bebe(str(baby_state))
+			elif type == "07":
+                if message.startswith("TROP_CHAUD"):
+                    logo_hot()
+                    music.play(music.BA_DING, wait=False)
+                    sleep(600)
+                    etat_bebe(str(baby_state))
+                elif message.startswith("TROP_FROID"):
+                    logo_colde()
+                    music.play(music.BA_DING, wait=False)
+                    sleep(600)
+                    etat_bebe(str(baby_state))
+
+
                     
 def compter_biberons():
     global milk_count
@@ -350,6 +373,7 @@ def compter_biberons():
 #_____________________________________________MAIN (lancement du programme complet)_______________________________________________________________________
 
 def main():
+	global connexion_established
     display.show(Image.HOUSE)
     while not connexion_established:
         respond_to_connexion_request(key)
@@ -360,7 +384,7 @@ def main():
         compter_biberons()
         if pin_logo.is_touched():
             jouer_berceuse()
-        
+        sleep(50)
         
 
 main()
