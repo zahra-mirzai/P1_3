@@ -15,6 +15,7 @@ nonce_counter = 0
 milk_count = 0             
 # Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
 list_type = ["1", "2", "3", "4", "5", "6"]
+dernier_etat = 0
 
 # Seuils de détection : À CALIBRER si nécessaire
 SEUIL_MOUVEMENT = 300      
@@ -24,7 +25,7 @@ NB_BRUIT_MIN = 20          # mesures bruyantes nécessaires pour parler de pleur
 IMAGES = {"0": Image.ASLEEP, "1": Image.CONFUSED, "2": Image.ANGRY}
 
 TEMP_MIN = 16       #En dessous de 16 °C -> trop froid
-TEMP_MIN = 24       #À partir de 24 °C -> trop chaud
+TEMP_MAX = 24       #À partir de 24 °C -> trop chaud
 MSG_TEMP = "0x04" 
 
 
@@ -36,48 +37,7 @@ MSG_TEMP = "0x04"
 # Le seuil de chaque volume détecté, je l'ai choisi sur base de rien du tout donc à voir si ça correspond à la réalité
 # Le thème des musiques est à changer car c'est des sons de jeux qui ne correspond pas à la situation au moment t
 
-dernier_etat = 0
 
-while True:
-    niveau = microphone.sound_level()
-
-    if niveau > 120:
-        etat = 3
-    elif niveau > 100:
-        etat = 2
-    elif niveau > 80:
-        etat = 1
-    else:
-        etat = 0
-
-    if etat != dernier_etat:
-        if etat == 3:
-            display.scroll("Tres agite", delay=100, wait=False)
-            music.play(music.POWER_UP, wait=False)
-        elif etat == 2:
-            display.scroll("Agite", delay=100, wait=False)
-            music.play(music.JUMP_UP, wait=False)
-        elif etat == 1:
-            display.scroll("Reveille", delay=100, wait=False)
-            music.play(music.BA_DING, wait=False)
-        dernier_etat = etat
-
-    sleep(100)
-
-
-    if pin_logo.is_touched():
-        display.show(Image.HEART)
-    else:
-        display.clear()
-
-    message = radio.receive()
-    if message:
-        display.scroll(message)
-    if button_a.is_pressed():
-         radio.send("0x01|5|Salut")
-         display.clear()
-    
-    sleep(100)
 #________________________________________________Fin du code 1__________________________________________________________________________________________________
 #---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -371,14 +331,14 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
     temp = temperature()
     if temp > temp_min:
         etat = "TROP_FROID"
-        display.show(IMAGE.FLOCAN)
+        display.show(Image.FLOCAN)
         if cle_session:
-            send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
+            send_packet(cle_session, MSG_TEMP, etat + ":" +str(temp))
     elif temp >= temp_max:
         etat = "TROP_CHAUD"
-        display.show(IMAGE.SMILE)
+        display.show(Image.SMILE)
         if cle_session:
-            send_packet(cle_session, MSG__TEMP, etat + ":" +str(temp))
+            send_packet(cle_session, MSG_TEMP, etat + ":" +str(temp))
         else:
             etat = "STABLE"
 
