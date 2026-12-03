@@ -242,6 +242,7 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
     else:
         etat = "STABLE"
     maintenant = running_time()
+	
     # Envoie l'alerte si l'état change ou toutes les 20 secondes tant qu'il y a un problème
     if etat in ("TROP_FROID", "TROP_CHAUD"):
         if (etat != dernier_etat_temp or maintenant - dernier_envoi_temp > 20000) and cle_session:
