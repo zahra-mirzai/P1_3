@@ -291,39 +291,36 @@ def analyze():
 
 def claire_lune():
     music.set_tempo(bpm=120)
-    music.play(['C', 'C', 'C', 'D', 'E'])
-    music.play(['D', 'C', 'E', 'D', 'D', 'C'])
-    music.play(['C', 'C', 'D', 'E'])
-    music.play(['D', 'C', 'E', 'D', 'C'])
+    son = ['C', 'C', 'C', 'D', 'E','D', 'C', 'E', 'D', 'D', 'C',
+           'C', 'C', 'D', 'E','D', 'C', 'E', 'D', 'C']
+    music.play(son, wait = False)
 
 def frere_jaques():
     music.set_tempo(bpm=100)
-    music.play(['C', 'D', 'E', 'C', 'C', 'D', 'E', 'C', 'E', 'F', 'G'])
-    music.play(['E', 'F', 'G'])
+    son = ['C', 'D', 'E', 'C', 'C', 'D', 'E', 'C', 'E', 'F', 'G','E', 'F', 'G']
+    music.play(son, wait = False)
 
 def fais_dodo():
     music.set_tempo(bpm=90)
-    music.play(['C', 'E', 'G', 'G', 'A', 'G', 'E', 'C', 'D', 'E', 'F', 'E', 'D', 'C'])
+    music.play(['C', 'E', 'G', 'G', 'A', 'G', 'E', 'C', 'D', 'E', 'F', 'E', 'D', 'C'], wait = False)
 
 def dodo():
     music.set_tempo(bpm=80)
-    music.play(['G', 'G', 'A', 'B', 'B', 'A', 'G', 'E', 'G', 'G', 'A', 'B', 'A', 'G'])
+    music.play(['G', 'G', 'A', 'B', 'B', 'A', 'G', 'E', 'G', 'G', 'A', 'B', 'A', 'G'], wait = False)
 
 def twinkle():
     music.set_tempo(bpm=100)
-    music.play(['C', 'C', 'G', 'G', 'A', 'A', 'G'])
-    music.play(['F', 'F', 'E', 'E', 'D', 'D', 'C'])
+    music.play(['C', 'C', 'G', 'G', 'A', 'A', 'G','F', 'F', 'E', 'E', 'D', 'D', 'C'], wait = False)
 
 def barham():
     music.set_tempo(bpm=80)
-    music.play(['G', 'G', 'D', 'G', 'B', 'A'])
-    music.play(['G', 'G', 'D', 'G', 'A', 'G'])
+    music.play(['G', 'G', 'D', 'G', 'B', 'A', 'G', 'G', 'D', 'G', 'A', 'G'], wait = False)
 
 def harry():
     music.set_tempo(bpm=100)
     son = ["E4:3", "E", "G", "E", "E", "G", "E", "G", "C5:", "B4:", "A", "A",
     "G", "D", "E", "F", "D", "D", "E", "F", "D", "F", "B", "A", "G", "B", "C5:"]
-    music.play(son)
+    music.play(son, wait = False)
 
 def jouer_berceuse():
     liste_berceuse = [claire_lune, frere_jaques, fais_dodo, dodo, twinkle, barham, harry]
