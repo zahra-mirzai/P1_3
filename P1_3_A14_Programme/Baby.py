@@ -361,7 +361,7 @@ def main():
             send_packet(connexion_key, "05", pleurs)
             pleurs_precedent = pleurs
    
-        if running_time() - dernier_recu > 30000:
+        if running_time() - dernier_recu > 120000: #déconnexion si aucun message du parent depuis 2 minutes
             display.show(Image.NO)
             reponse = ""
             while reponse == "":
