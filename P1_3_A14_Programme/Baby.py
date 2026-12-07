@@ -31,7 +31,6 @@ TEMP_MAX = 25       #À partir de 25 °C -> trop chaud
 dernier_etat_temp = ""
 dernier_envoi_temp = -30000
 dernier_son_apaisement = -10000
-MSG_TEMP = "0x04" 
 
 
 #----------------------Entre ces pointillés c'est du code qu'on peut ajouter/ ne fait pas partie du squelette fourni par le staff UCL-------------------------------
@@ -218,17 +217,7 @@ def rassurer_bebe(etat):
 		music.set_tempo(bpm = 80)
 		music.play(['C4:2', 'E4:2', 'G4:4'], wait=False)
 		dernier_son_apaisement = maintenant
-
-def jouer_berceuse():
-    melodies = [
-        (100, ['C4:4', 'C4:4', 'G4:4', 'G4:4', 'A4:4', 'A4:4', 'G4:8']),
-        (90, ['C4:4', 'E4:4', 'G4:4', 'G4:4', 'A4:4', 'G4:4', 'E4:8']),
-        (80, ['G4:4', 'G4:4', 'A4:4', 'B4:4', 'B4:4', 'A4:4', 'G4:8']),
-    ]
-    bpm, notes = random.choice(melodies)
-    music.set_tempo(bpm=bpm)
-    music.play(notes, wait=False)
-
+  
 # --------------------------------- Fonctions ajoutées par notre groupe --------------------------------------
 def handle_incoming():
     """Lit la radio et mémorise la quantité de lait envoyée par le parent."""
@@ -240,7 +229,6 @@ def handle_incoming():
             dernier_recu = running_time()
             if type == "04" and message.isdigit():
                 milk_count = int(message)
-				sleep(300)
             if type == "06":
                 jouer_berceuse()
 
@@ -267,7 +255,7 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
     else:
         dernier_etat_temp = "STABLE"
 
-    return temp, etat
+    return etat
 
 def analyze():
     """
@@ -340,19 +328,20 @@ def harry():
 def jouer_berceuse():
     liste_berceuse = [claire_lune, frere_jaques, fais_dodo, dodo, twinkle, barham, harry]
     choisie = random.choice(liste_berceuse)
-    for repetition in range(4):
+    for i in range(4):
         choisie()
 
 #---------------------------------------------------------------------------------------------------------
 
 def main():
-    global connexion_key, dernier_recu
+    global connexion_key, dernier_recu, nonce_counter
     radio.on()
     display.show(Image.HEART_SMALL)
 	
     reponse = ""
     while reponse == "":
         nonce_list.clear()
+        nonce_counter = 0
         reponse = establish_connexion(key)
     connexion_key = key + reponse
     dernier_recu = running_time()
@@ -361,12 +350,11 @@ def main():
     pleurs_precedent = ""
     while True:
         etat, pleurs = analyze()
-        display.show(IMAGES[etat])      # À FAIRE : rassurer le bébé (son doux)
+        etat_temp = temperature_chambre(connexion_key)
 
-
-		if etat_temp == "STABLE":
-			display.show(IMAGES[etat])
-		rassurer_bebe(etat)  
+        if etat_temp == "STABLE":
+            display.show(IMAGES[etat])
+        rassurer_bebe(etat)  
 		
         if etat != etat_precedent:
             send_packet(connexion_key, "03", etat)
@@ -377,10 +365,11 @@ def main():
             pleurs_precedent = pleurs
    
         if running_time() - dernier_recu > 30000:
-			display.show(IMAGE.NO)
+            display.show(Image.NO)
             reponse = ""
             while reponse == "":
                 nonce_list.clear()
+                nonce_counter = 0
                 reponse = establish_connexion(key)
             connexion_key = key + reponse
             dernier_recu = running_time()
