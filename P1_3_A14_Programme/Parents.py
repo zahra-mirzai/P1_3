@@ -193,102 +193,84 @@ def respond_to_connexion_request(key):
 
 #::::::::::::::::::::::::::::::::::::::Logos:::::::::::::::::::::::::::::::::::::::::::::::::::
 def clignoter_image(image, repetitions = 5):
-	for _ in range(repetitions):
+	for i in range(repetitions):
 		display.show(image)
 		sleep(65)
 		display.clear()
 		sleep(65)
 		
 	
+IMG_BIBERON = Image('00900:'
+                    '09990:'
+                    '09990:'
+                    '09990:'
+                    '09990')
+
 def logo_biberon():
-    display.show(Image('00900:'
-                       '09990:'
-                       '09990:'
-                       '09990:'
-                       '09990'))
-
-def biberon():
-    while True:
-        if button_a.is_pressed():
-            for i in range(5):
-                logo_biberon()
-                sleep(65)
-                display.clear()
-                sleep(65)
+    for i in range(5):
+        display.show(IMG_BIBERON)
+        sleep(65)
+        display.clear()
+        sleep(65)
 				
+IMG_HOT = Image('09090:'
+                '00000:'
+                '99999:'
+                '09900:'
+                '09900')
 def logo_hot():
-    display.show(Image('09090:'
-                       '00000:'
-                       '99999:'
-                       '09900:'
-                       '09900'))
-def hot():
-    while True:
-        if button_a.is_pressed():
-            for i in range(5):
-                logo_hot()
-                sleep(65)
-                display.clear()
-                sleep(65)
+    for i in range(5):
+        display.show(IMG_HOT)
+        sleep(65)
+        display.clear()
+        sleep(65)
 
 
+IMG_COLD = Image('90909:'
+                '09990:'
+                '99999:'
+                '09990:'
+                '90909')
 def logo_cold():
-    display.show(Image('90909:'
-                       '09990:'
-                       '99999:'
-                       '09990:'
-                       '90909'))
-def cold():
-    while True:
-        if button_a.is_pressed():
-            for i in range(5):
-                logo_cold()
-                sleep(65)
-                display.clear()
-                sleep(65)
-
-
+    for i in range(5):
+        display.show(IMG_COLD)
+        sleep(65)
+        display.clear()
+        sleep(65)
+        
+IMG_MUSIC = Image('09999:'
+                '09009:'
+                '09009:'
+                '99099:'
+                '99099')
+                       
 def logo_music():
-    display.show(Image('09999:'
-                       '09009:'
-                       '09009:'
-                       '99099:'
-                       '99099'))
-def music():
-    while True:
-        if button_a.is_pressed():
-            for i in range(5):
-                logo_music()
-                sleep(65)
-                display.clear()
-                sleep(65)
+    for i in range(5):
+        display.show(IMG_MUSIC)
+        sleep(65)
+        display.clear()
+        sleep(65)
 
 
-def logo_danger():
-    display.show(Image('99999:'
-                       '09990:'
-                       '00900:'
-                       '00000:'
-                       '00900'))
+IMG_DANGER = Image('99999:'
+                '09990:'
+                '00900:'
+                '00000:'
+                '00900')
+
 def danger():
-    while True:
-        if button_a.is_pressed():
-            for i in range(5):
-                logo_danger()
-                sleep(65)
-                display.clear()
-                sleep(65)
-
-
+    for i in range(5):
+        display.show(IMG_DANGER)
+        sleep(65)
+        display.clear()
+        sleep(65)
 
 def stable():
-    while True:
-        if button_a.is_pressed():
-            for i in range(5):
-                display.show(Image.YES)
-                sleep(65)
-                display.clear()
-                sleep(65)
+    for i in range(5):
+        display.show(Image.YES)
+        sleep(65)
+        display.clear()
+        sleep(65)
 
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
@@ -317,9 +299,9 @@ def radio_parent():
                 baby_state = int(message)
                 etat_bebe(message)
                 if message == "2":
-					clignoter_image(IMG_DANGER, 3)
+                    clignoter_image(IMG_DANGER, 3)
                     music.play(music.BA_DING, wait=False)
-					etat_bebe(message)
+                    etat_bebe(message)
             elif type == "04" and message.isdigit():
                 milk_count = int(message)
             elif type == "05":
@@ -331,31 +313,31 @@ def radio_parent():
             elif type == "07":
                 if message.startswith("TROP_CHAUD"):
                     logo_hot()
-					clignoter_image(IMG_HOT, 4)
+                    clignoter_image(IMG_HOT, 4)
                     music.play(music.BA_DING, wait=False)
                     sleep(600)
                     etat_bebe(str(baby_state))
                 elif message.startswith("TROP_FROID"):
                     logo_cold()
-					clignoter_image(IMG_COLD, 4)
+                    clignoter_image(IMG_COLD, 4)
                     music.play(music.BA_DING, wait=False)
                     sleep(600)
                     etat_bebe(str(baby_state))
-			return
+            return
 
-	type, longueur, message = receive_packet(paquet, key)
-	if type == "01" and message.isdigit():
-		nonce_list.clear()
-		reponse = answer_challenge(key, message)
-		connexion_key = key + reponse
-		connexion_established = True
-		etat_bebe(str(baby_state))
+    type, longueur, message = receive_packet(paquet, key)
+    if type == "01" and message.isdigit():
+        nonce_list.clear()
+        reponse = answer_challenge(key, message)
+        connexion_key = key + reponse
+        connexion_established = True
+        etat_bebe(str(baby_state))
                     
 def compter_biberons():
     global milk_count
     if (button_a.was_pressed() and button_b.was_pressed()) or (button_a.is_pressed() and button_b.is_pressed()):
         milk_count = 0
-		clignoter_image(IMG_BIBERON, 2)
+        clignoter_image(IMG_BIBERON, 2)
         display.show(milk_count)
         if connexion_key:
             send_packet(connexion_key, "04", str(milk_count))
@@ -363,7 +345,7 @@ def compter_biberons():
         etat_bebe(str(baby_state))
     elif button_a.was_pressed():
         milk_count += 1
-		clignoter_image(IMG_BIBERON, 2)
+        clignoter_image(IMG_BIBERON, 2)
         display.show(milk_count)
         if connexion_key:
             send_packet(connexion_key, "04", str(milk_count))
