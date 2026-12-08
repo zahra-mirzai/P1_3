@@ -206,17 +206,6 @@ def establish_connexion(key):
             if type != "" and message == hashing(challenge_response):
                 return challenge_response
     return ""
-
-def rassurer_bebe(etat):
-	"""
-    Joue une courte mélodie apaisante non bloquante lorsque le bébé est agité ou très agité.
-    """
-	global dernier_son_apaisement
-	maintenant = running_time()
-	if etat in ("1","2") and maintenant - dernier_son_apaisement > 8000:
-		music.set_tempo(bpm = 80)
-		music.play(['C4:2', 'E4:2', 'G4:4'], wait=False)
-		dernier_son_apaisement = maintenant
   
 # --------------------------------- Fonctions ajoutées par notre groupe --------------------------------------
 def handle_incoming():
@@ -349,14 +338,14 @@ def main():
         etat, pleurs = analyze()
         etat_temp = temperature_chambre(connexion_key)
 
-        if etat_temp == "STABLE":
-            display.show(IMAGES[etat])
-        rassurer_bebe(etat)  
+        if etat_temp != "STABLE":
+            display.show(etat)
 		
         if etat != etat_precedent:
             send_packet(connexion_key, "03", etat)
             etat_precedent = etat
-			
+            if etat > 0:
+                jouer_berceuse
         if pleurs != pleurs_precedent:
             send_packet(connexion_key, "05", pleurs)
             pleurs_precedent = pleurs
