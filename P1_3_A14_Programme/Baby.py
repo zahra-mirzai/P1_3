@@ -12,7 +12,8 @@ connexion_key = None
 nonce_list = set()         
 dernier_recu = 0           
 nonce_counter = 0          
-milk_count = 0   
+milk_count = 0
+set_volume(120)
 
 # Types : 01 connexion, 02 confirmation, 03 état d'éveil, 04 lait, 05 pleurs, 06 berceuse
 list_type = ["01", "02", "03", "04", "05", "06", "07"]
@@ -208,6 +209,19 @@ def establish_connexion(key):
     return ""
   
 # --------------------------------- Fonctions ajoutées par notre groupe --------------------------------------
+
+IMG_HOT = Image('09090:'
+                '00000:'
+                '99999:'
+                '09900:'
+                '09900')
+
+IMG_COLD = Image('90909:'
+                '09990:'
+                '99999:'
+                '09990:'
+                '90909')
+
 def handle_incoming():
     """Lit la radio et mémorise la quantité de lait envoyée par le parent."""
     global milk_count, dernier_recu
@@ -227,10 +241,10 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
 	
     if temp < temp_min:
         etat = "TROP_FROID"
-        display.show(Image.SNOWFLAKE)
+        display.show(IMG_COLD)
     elif temp >= temp_max:
         etat = "TROP_CHAUD"
-        display.show(Image.HOT)
+        display.show(IMG_HOT)
     else:
         etat = "STABLE"
     maintenant = running_time()
@@ -314,7 +328,7 @@ def harry():
 def jouer_berceuse():
     liste_berceuse = [claire_lune, frere_jaques, fais_dodo, dodo, twinkle, barham, harry]
     choisie = random.choice(liste_berceuse)
-    for i in range(4):
+    for i in range(2):
         choisie()
 
 #---------------------------------------------------------------------------------------------------------
@@ -344,8 +358,8 @@ def main():
         if etat != etat_precedent:
             send_packet(connexion_key, "03", etat)
             etat_precedent = etat
-            if etat > 0:
-                jouer_berceuse
+            if int(etat) > 0:
+                jouer_berceuse()
         if pleurs != pleurs_precedent:
             send_packet(connexion_key, "05", pleurs)
             pleurs_precedent = pleurs
