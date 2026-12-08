@@ -337,38 +337,39 @@ def radio_parent():
                     
 def compter_biberons():
     global milk_count
-    if button_a.is_pressed() and button_b.is_pressed():
-        milk_count = 0
-        clignoter_image(IMG_BIBERON, 2)
-        display.show(milk_count)
-        if connexion_key:
-            send_packet(connexion_key, "04", str(milk_count))
-        while button_a.is_pressed() or button_b.is_pressed():
-            sleep(50)  #permet d'éviter que la suite se déclenche si on relâche le A ou le B un peu avant l'autre
-        sleep(300)
-        etat_bebe(str(baby_state)) #pour éviter que le milk_count reste affiché en permanence et qu'on ne voie plus l'agitement du bébé
+    if button_a.is_pressed or button_b.is_pressed:
+        sleep(100) #délai pour que ça puisse détecter les deux en même temps et pas déclencher juste A ou juste B s'ils sont pressés un peu avant l'autre
+        
+        if button_a.is_pressed() and button_b.is_pressed():
+            milk_count = 0
+            display.show(milk_count)
+            if connexion_key:
+                send_packet(connexion_key, "04", str(milk_count))
+            while button_a.is_pressed() or button_b.is_pressed():
+                sleep(50)  #permet d'éviter que la suite se déclenche si on relâche le A ou le B un peu avant l'autre
+            sleep(700)
+            etat_bebe(str(baby_state)) #pour éviter que le milk_count reste affiché en permanence et qu'on ne voie plus l'agitement du bébé
 
-    elif button_a.was_pressed():
-        milk_count += 1
-        clignoter_image(IMG_BIBERON, 2)
-        display.show(milk_count)
-        if connexion_key:
-            send_packet(connexion_key, "04", str(milk_count))
-        sleep(300)
-        etat_bebe(str(baby_state))
+        elif button_a.is_pressed():
+            milk_count += 1
+            display.show(milk_count)
+            if connexion_key:
+                send_packet(connexion_key, "04", str(milk_count))
+            sleep(700)
+            etat_bebe(str(baby_state))
+            
+        elif button_b.is_pressed():
+            if milk_count > 0:     #pour ne pas aller dans les négatifs
+                milk_count -= 1
+            display.show(milk_count)
+            if connexion_key:
+                send_packet(connexion_key, "04", str(milk_count))
+            sleep(700)
+            etat_bebe(str(baby_state))
         
-    elif button_b.was_pressed():
-        if milk_count > 0:     #pour ne pas aller dans les négatifs
-            milk_count -= 1
+    if accelerometer.was_gesture("shake"):    #pour vérifier le nombre de biberons il faut secouer le micro:bit
         display.show(milk_count)
-        if connexion_key:
-            send_packet(connexion_key, "04", str(milk_count))
-        sleep(300)
-        etat_bebe(str(baby_state))
-        
-    elif accelerometer.was_gesture("shake"):    #pour vérifier le nombre de biberons il faut secouer le micro:bit
-        display.show(milk_count)
-        sleep(500)
+        sleep(1000)
         etat_bebe(str(baby_state))
 
 
