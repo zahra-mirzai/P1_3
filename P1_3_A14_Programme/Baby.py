@@ -2,6 +2,7 @@ from microbit import *
 import radio                                              #le squelette du code pour le micro:bit baby fourni par le staff ucl
 import random
 import music
+import speech
 
 #Can be used to filter the communication, only the ones with the same parameters will receive messages
 radio.config(group=14, channel=2, address=0x11111111)
@@ -12,13 +13,11 @@ connexion_key = None
 nonce_list = set()         
 dernier_recu = 0           
 nonce_counter = 0          
-milk_count = 0
-set_volume(120)
+milk_count = 0   
 
-# Types : 01 connexion, 02 confirmation, 03 état d'éveil, 04 lait, 05 pleurs, 06 berceuse
+# Types : 01 connexion, 02 confirmation, 03 état d'éveil, 04 lait, 05 pleurs, 06 berceuse, 07 température, 08 chute
 list_type = ["01", "02", "03", "04", "05", "06", "07", "08"]
-MSG_TEMP = "07"
-MSG_CHUTE = "08"
+NONCES_GARDES = 10   # pour éviter que la mémoire soit remplie
 dernier_etat = 0
 
 # Seuils de détection : À CALIBRER si nécessaire
@@ -34,7 +33,8 @@ dernier_etat_temp = ""
 dernier_envoi_temp = -30000
 dernier_son_apaisement = -10000
 
-#Pour la détection de chute: gros boom (ou chute libre) -> silence -> pleurs
+# Détection de chute : gros boom (ou chute libre) -> silence -> pleurs
+# (valeurs à calibrer sur le vrai micro:bit)
 SEUIL_BOOM = 200           # niveau sonore d'un gros boom
 SEUIL_SILENCE = 50         # en dessous de ça on considère que c'est le silence
 NB_MESURES_SILENCE = 15    # 15 mesures x 100 ms = 1,5 s de silence d'affilée
@@ -45,7 +45,29 @@ chute_calme = 0
 chute_cris = 0
 chute_detectee = False
 
+IMG_COLD = Image('90909:'
+                 '09990:'
+                 '99999:'
+                 '09990:'
+                 '90909')
+IMG_HOT = Image('09090:'
+                '00000:'
+                '99999:'
+                '09900:'
+                '09900')
 
+
+#----------------------Entre ces pointillés c'est du code qu'on peut ajouter/ ne fait pas partie du squelette fourni par le staff UCL-------------------------------
+
+#_____________________________________Code1__________________________________________________________________________________________________
+# Ce morceau de code là, peut être encore amélioré et y a un problème de son avec l'émission de la music, ça beugue au début, à corriger
+# Sert à détecter les sons pour afficher un msg qu'on peut éventuellement remplacer par un logo
+# Le seuil de chaque volume détecté, je l'ai choisi sur base de rien du tout donc à voir si ça correspond à la réalité
+# Le thème des musiques est à changer car c'est des sons de jeux qui ne correspond pas à la situation au moment t
+
+
+#________________________________________________Fin du code 1__________________________________________________________________________________________________
+#---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def hashing(string):
 	"""
@@ -169,9 +191,16 @@ def receive_packet(packet_received, key):
     if ":" not in contenu:
         return "", "", ""
     nonce, message = contenu.split(":", 1)
+    if not nonce.isdigit() or len(nonce) > 6:     # le nonce doit être un nombre de 6 chiffres max (sinon int() pourrait planter)
+        return "", "", ""
+    nonce = int(nonce)     # mémorisé en dernier, une fois tout validé
     if nonce in nonce_list:
         return "", "", ""
-    nonce_list.add(nonce)     # mémorisé en dernier, une fois tout validé
+    if len(nonce_list) >= NONCES_GARDES and nonce < min(nonce_list):    # plus vieux que tous ceux qu'on garde : on ne peut plus savoir s'il a déjà été vu, on refuse
+        return "", "", ""
+    nonce_list.add(nonce)
+    if len(nonce_list) > NONCES_GARDES:   # on ne garde que les NONCES_GARDES plus récents : la mémoire ne grossit plus
+        nonce_list.remove(min(nonce_list)) # on oublie le plus petit = le plus vieux
     return type, len(message), message
 
 
@@ -208,21 +237,9 @@ def establish_connexion(key):
             if type != "" and message == hashing(challenge_response):
                 return challenge_response
     return ""
+
   
 # --------------------------------- Fonctions ajoutées par notre groupe --------------------------------------
-
-IMG_HOT = Image('09090:'
-                '00000:'
-                '99999:'
-                '09900:'
-                '09900')
-
-IMG_COLD = Image('90909:'
-                '09990:'
-                '99999:'
-                '09990:'
-                '90909')
-
 def handle_incoming():
     """Lit la radio et mémorise la quantité de lait envoyée par le parent."""
     global milk_count, dernier_recu
@@ -253,13 +270,14 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
     # Envoie l'alerte si l'état change ou toutes les 20 secondes tant qu'il y a un problème
     if etat in ("TROP_FROID", "TROP_CHAUD"):
         if (etat != dernier_etat_temp or maintenant - dernier_envoi_temp > 20000) and cle_session:
-            send_packet(cle_session, MSG_TEMP, etat + ":" + str(temp))
+            send_packet(cle_session, "07", etat + ":" + str(temp))
             dernier_etat_temp = etat
             dernier_envoi_temp = maintenant
     else:
-        # quand tout va bien on envoie quand même la température de temps en temps, et tout de suite quand on revient à la normale
+        # quand tout va bien on envoie quand même la température de temps en temps,
+        # et tout de suite quand on revient à la normale
         if (dernier_etat_temp != "STABLE" or maintenant - dernier_envoi_temp > 30000) and cle_session:
-            send_packet(cle_session, MSG_TEMP, etat + ":" + str(temp))
+            send_packet(cle_session, "07", etat + ":" + str(temp))
             dernier_envoi_temp = maintenant
         dernier_etat_temp = "STABLE"
 
@@ -371,13 +389,13 @@ def harry():
 def jouer_berceuse():
     liste_berceuse = [claire_lune, frere_jaques, fais_dodo, dodo, twinkle, barham, harry]
     choisie = random.choice(liste_berceuse)
-    for i in range(2):
+    for i in range(4):
         choisie()
 
 #---------------------------------------------------------------------------------------------------------
 
 def main():
-    global connexion_key, dernier_recu, nonce_counter, chute_detectee
+    global connexion_key, dernier_recu, nonce_counter, chute_detectee, dernier_son_apaisement
     radio.on()
     display.show(Image.HEART_SMALL)
 	
@@ -395,23 +413,25 @@ def main():
         etat, pleurs = analyze()
         etat_temp = temperature_chambre(connexion_key)
 
-        if etat_temp != "STABLE":
-            display.show(etat)
+        if etat_temp == "STABLE":
+            display.show(IMAGES[etat])
+        if etat in ("1", "2") and running_time() - dernier_son_apaisement > 30000:
+            jouer_berceuse
+            dernier_son_apaisement = running_time()
 		
         if etat != etat_precedent:
             send_packet(connexion_key, "03", etat)
             etat_precedent = etat
-            if int(etat) > 0:
-                jouer_berceuse()
+			
         if pleurs != pleurs_precedent:
             send_packet(connexion_key, "05", pleurs)
             pleurs_precedent = pleurs
-			
+
         if chute_detectee:
-            send_packet(connexion_key, MSG_CHUTE, "1")
+            send_packet(connexion_key, "08", "1")
             chute_detectee = False
    
-        if running_time() - dernier_recu > 120000: #déconnexion si aucun message du parent depuis 2 minutes
+        if running_time() - dernier_recu > 60000: #déconnexion si aucun message du parent depuis 2 minutes
             display.show(Image.NO)
             reponse = ""
             while reponse == "":
