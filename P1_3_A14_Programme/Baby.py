@@ -312,9 +312,9 @@ def analyze():
         handle_incoming()
         if button_b.was_pressed():
             display.show(milk_count)
-		niveau = microphone.sound_level()
+        niveau = microphone.sound_level()
         tombe = accelerometer.was_gesture("freefall")
-		detecter_chute(niveau, tombe)
+        detecter_chute(niveau, tombe)
         if chute_detectee:
             return "2", "1"
         if tombe:
@@ -407,7 +407,7 @@ def main():
             send_packet(connexion_key, "05", pleurs)
             pleurs_precedent = pleurs
 			
-		if chute_detectee:
+        if chute_detectee:
             send_packet(connexion_key, MSG_CHUTE, "1")
             chute_detectee = False
    
