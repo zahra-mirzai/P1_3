@@ -13,11 +13,14 @@ key = "KEYWORD"
 connexion_key = None
 nonce_list = set()
 baby_state = 0
-set_volume(100)
+set_volume(255)
 nonce_counter = 0          
-milk_count = 0             
+milk_count = 0  
+temp_etat = ""            # dernier état de température reçu de l'enfant
+temp_valeur = None         # dernière température reçue
+
 # Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
-list_type = ["01", "02", "03", "04", "05", "06", "07"]         # à changer parce que dans le pdf des consignes c'est des 01, 02, 03, etc...
+list_type = ["01", "02", "03", "04", "05", "06", "07", "08"]         # à changer parce que dans le pdf des consignes c'est des 01, 02, 03, etc...
 
 def hashing(string):
 	"""
@@ -192,12 +195,10 @@ def respond_to_connexion_request(key):
 #______________________________________Fonctions ajoutées par le groupe______________________________________
 
 #::::::::::::::::::::::::::::::::::::::Logos:::::::::::::::::::::::::::::::::::::::::::::::::::
-def clignoter_image(image, repetitions = 5):
-	for i in range(repetitions):
-		display.show(image)
-		sleep(65)
-		display.clear()
-		sleep(65)
+def show_image(image):
+	display.show(image)
+	sleep(65)
+    display.clear()
 		
 	
 IMG_BIBERON = Image('00900:'
@@ -277,9 +278,12 @@ def stable():
 def jouer_berceuse():
     if connexion_key:
         send_packet(connexion_key, "06", "1")
-        display.show(Image.MUSIC_QUAVER)
-        sleep(400)
+        show_image(IMG_MUSIC)
+        display.show(IMG_MUSIC)
+        sleep(1500)
         etat_bebe(str(baby_state))
+		while pin_logo.is_touched():     # sinon la berceuse est renvoyée tant que le doigt reste posé
+            sleep(50)
 
 def etat_bebe(etat):
     if etat == "0":
@@ -288,6 +292,46 @@ def etat_bebe(etat):
         display.show(Image.CONFUSED)
     elif etat == "2":
         display.show(Image.ANGRY)
+
+def envoyer_lait():
+    if connexion_key:
+        send_packet(connexion_key, "04", str(milk_count))
+
+def memoriser_temperature(message):
+    """Garde la dernière température reçue, par exemple "TROP_CHAUD:27" ou "STABLE:21"."""
+    global temp_etat, temp_valeur
+    if ":" in message:
+        etat, valeur = message.split(":", 1)
+        if valeur.lstrip("-").isdigit():
+            temp_etat = etat
+            temp_valeur = int(valeur)
+
+def afficher_temperature():
+    """Appui de 2 secondes sur A : logo du mode (froid, chaud, stable) puis la température."""
+    if temp_valeur is None:
+        display.scroll("?")
+    else:
+        if temp_etat == "TROP_FROID":
+            show_image(IMG_COLD)
+        elif temp_etat == "TROP_CHAUD":
+            show_image(IMG_HOT)
+        else:
+            stable()
+        display.scroll(str(temp_valeur) + "C")
+    etat_bebe(str(baby_state))
+
+def alerte_chute():
+    """si bébé tombé : alèrte et logo danger jusqu'à ce que le parent appuie sur A ou B."""
+    button_a.was_pressed()      # on vide les appuis d'avant
+    button_b.was_pressed()
+    music.play(music.DADADADUM, wait=False, loop=True)
+    while not (button_a.was_pressed() or button_b.was_pressed()):
+        show_image(IMG_DANGER)
+    music.stop()
+    while button_a.is_pressed() or button_b.is_pressed():
+        sleep(50)               # on attend que le doigt se lève, sinon ça compterait une dose
+    etat_bebe(str(baby_state))
+
         
 def radio_parent():
     global baby_state, milk_count, connexion_key, connexion_established, nonce_counter
@@ -302,7 +346,7 @@ def radio_parent():
                 baby_state = int(message)
                 etat_bebe(message)
                 if message == "2":
-                    clignoter_image(IMG_DANGER, 3)
+                    show_image(IMG_DANGER)
                     music.play(music.BA_DING, wait=False)
                     etat_bebe(message)
             elif type == "04" and message.isdigit():
@@ -314,16 +358,19 @@ def radio_parent():
                 else:
                     etat_bebe(str(baby_state))
             elif type == "07":
+				memoriser_temperature(message)
                 if message.startswith("TROP_CHAUD"):
-                    clignoter_image(IMG_HOT, 4)
+                    show_image(IMG_HOT)
                     music.play(music.BA_DING, wait=False)
                     sleep(600)
                     etat_bebe(str(baby_state))
                 elif message.startswith("TROP_FROID"):
-                    clignoter_image(IMG_COLD, 4)
+                    show_image(IMG_COLD)
                     music.play(music.BA_DING, wait=False)
                     sleep(600)
                     etat_bebe(str(baby_state))
+			elif type == "08":
+                alerte_chute()
             return
 
     type, longueur, message = receive_packet(paquet, key)
@@ -336,38 +383,51 @@ def radio_parent():
         etat_bebe(str(baby_state))
                     
 def compter_biberons():
-    global milk_count
-    if button_a.is_pressed or button_b.is_pressed:
-        sleep(100) #délai pour que ça puisse détecter les deux en même temps et pas déclencher juste A ou juste B s'ils sont pressés un peu avant l'autre
-        
-        if button_a.is_pressed() and button_b.is_pressed():
-            milk_count = 0
-            display.show(milk_count)
-            if connexion_key:
-                send_packet(connexion_key, "04", str(milk_count))
-            while button_a.is_pressed() or button_b.is_pressed():
-                sleep(50)  #permet d'éviter que la suite se déclenche si on relâche le A ou le B un peu avant l'autre
-            sleep(700)
-            etat_bebe(str(baby_state)) #pour éviter que le milk_count reste affiché en permanence et qu'on ne voie plus l'agitement du bébé
+    global milk_count   
+    if button_a.is_pressed() and button_b.is_pressed():
+        milk_count = 0
+		button_a.was_pressed()      # sinon le A de ce reset compterait une dose au tour suivant
+        button_b.was_pressed()
+        show_image(IMG_BIBERON)
+        display.show(milk_count)
+        if connexion_key:
+            send_packet(connexion_key, "04", str(milk_count))
+		while button_a.is_pressed() or button_b.is_pressed():
+            sleep(50)  #permet d'éviter que la suite se déclenche si on relâche le A ou le B un peu avant l'autre
+        sleep(700)
+        etat_bebe(str(baby_state)) #pour éviter que le milk_count reste affiché en permanence et qu'on ne voie plus l'agitement du bébé
 
-        elif button_a.is_pressed():
+    elif button_a.is_pressed():
+        # appui court = une dose, appui de 2 secondes = on affiche la température
+        debut = running_time()
+        while button_a.is_pressed() and not button_b.is_pressed() and running_time() - debut < 2000:
+            sleep(20)
+        if button_b.is_pressed():
+            return              # A + B : la remise à zéro se fait au prochain tour
+        if button_a.is_pressed():
+            afficher_temperature()
+            while button_a.is_pressed():
+                sleep(50)
+        else:
             milk_count += 1
+            show_image(IMG_BIBERON)
             display.show(milk_count)
             if connexion_key:
                 send_packet(connexion_key, "04", str(milk_count))
-            sleep(700)
+            sleep(300)
             etat_bebe(str(baby_state))
+        button_a.was_pressed()  # on vide la mémoire de l'appui
             
-        elif button_b.is_pressed():
-            if milk_count > 0:     #pour ne pas aller dans les négatifs
-                milk_count -= 1
-            display.show(milk_count)
-            if connexion_key:
-                send_packet(connexion_key, "04", str(milk_count))
-            sleep(700)
-            etat_bebe(str(baby_state))
+    elif button_b.was_pressed():
+		if milk_count > 0:     #pour ne pas aller dans les négatifs
+            milk_count -= 1
+        display.show(milk_count)
+        if connexion_key:
+            send_packet(connexion_key, "04", str(milk_count))
+        sleep(700)
+        etat_bebe(str(baby_state))
         
-    if accelerometer.was_gesture("shake"):    #pour vérifier le nombre de biberons il faut secouer le micro:bit
+    elif accelerometer.was_gesture("shake"):    #pour vérifier le nombre de biberons il faut secouer le micro:bit
         display.show(milk_count)
         sleep(1000)
         etat_bebe(str(baby_state))
@@ -387,8 +447,13 @@ def main():
         else:
             sleep(100)
     etat_bebe(str(baby_state))
+	envoyer_lait()
+	dernier_envoi_lait = running_time()
     while True:
         radio_parent()
+		if running_time() - dernier_envoi_lait > 20000:    # signe de vie pour l'enfant pour pas qu'il se reconnecte toutes les 2min
+            envoyer_lait()
+            dernier_envoi_lait = running_time()
         compter_biberons()
         if pin_logo.is_touched():
             jouer_berceuse()
