@@ -2,6 +2,7 @@ from microbit import *
 import radio                                  # Squelette du programme pour le micro:bit parents
 import random
 import music
+import speech
 
 #Can be used to filter the communication, only the ones with the same parameters will receive messages
 radio.config(group=14, channel=2, address=0x11111111)
@@ -13,14 +14,14 @@ key = "KEYWORD"
 connexion_key = None
 nonce_list = set()
 baby_state = 0
-set_volume(255)
+set_volume(100)
 nonce_counter = 0          
-milk_count = 0  
+milk_count = 0             
 temp_etat = ""            # dernier état de température reçu de l'enfant
 temp_valeur = None         # dernière température reçue
-
-# Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse
-list_type = ["01", "02", "03", "04", "05", "06", "07", "08"]         # à changer parce que dans le pdf des consignes c'est des 01, 02, 03, etc...
+# Types : 1 connexion, 2 confirmation, 3 état d'éveil, 4 lait, 5 pleurs, 6 berceuse, 7 température, 8 chute
+list_type = ["01", "02", "03", "04", "05", "06", "07", "08"] 
+NONCES_GARDES = 10
 
 def hashing(string):
 	"""
@@ -143,9 +144,16 @@ def receive_packet(packet_received, key):
     if ":" not in contenu:
         return "", "", ""
     nonce, message = contenu.split(":", 1)
+    if not nonce.isdigit() or len(nonce) > 6:     # le nonce doit être un nombre de 6 chiffres max (sinon int() pourrait planter)
+        return "", "", ""
+    nonce = int(nonce)    # on garde des entiers : ça prend beaucoup moins de mémoire que du texte
     if nonce in nonce_list:
         return "", "", ""
+    if len(nonce_list) >= NONCES_GARDES and nonce < min(nonce_list):   # plus vieux que tous ceux qu'on garde : on ne peut plus savoir s'il a déjà été vu, on refuse
+        return "", "", ""
     nonce_list.add(nonce)     # mémorisé en dernier, une fois tout validé
+    if len(nonce_list) > NONCES_GARDES:           # on ne garde que les NONCES_GARDES plus récents : la mémoire ne grossit plus
+        nonce_list.remove(min(nonce_list))        # on oublie le plus petit = le plus vieux
     return type, len(message), message
 
 
@@ -195,11 +203,9 @@ def respond_to_connexion_request(key):
 #______________________________________Fonctions ajoutées par le groupe______________________________________
 
 #::::::::::::::::::::::::::::::::::::::Logos:::::::::::::::::::::::::::::::::::::::::::::::::::
-def show_image(image):
-	display.show(image)
-	sleep(65)
-    display.clear()
-		
+def show_image(image, duree = 1000):
+    display.show(image)      
+    sleep(duree)             # il reste affiché 1 seconde (pour une autre durée : show_image(IMG_HOT, 2000))
 	
 IMG_BIBERON = Image('00900:'
                     '09990:'
@@ -267,11 +273,7 @@ def danger():
         sleep(65)
 
 def stable():
-    for i in range(5):
-        display.show(Image.YES)
-        sleep(65)
-        display.clear()
-        sleep(65)
+    show_image(Image.YES) 
 
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
@@ -282,7 +284,7 @@ def jouer_berceuse():
         display.show(IMG_MUSIC)
         sleep(1500)
         etat_bebe(str(baby_state))
-		while pin_logo.is_touched():     # sinon la berceuse est renvoyée tant que le doigt reste posé
+        while pin_logo.is_touched():     # sinon la berceuse est renvoyée tant que le doigt reste posé
             sleep(50)
 
 def etat_bebe(etat):
@@ -292,7 +294,7 @@ def etat_bebe(etat):
         display.show(Image.CONFUSED)
     elif etat == "2":
         display.show(Image.ANGRY)
-
+        
 def envoyer_lait():
     if connexion_key:
         send_packet(connexion_key, "04", str(milk_count))
@@ -319,25 +321,45 @@ def afficher_temperature():
             stable()
         display.scroll(str(temp_valeur) + "C")
     etat_bebe(str(baby_state))
+    
+# fait dire une phrase au micro:bit 
+def parler(texte):
+    music.stop()          
+    speech.say(texte)     
 
 def alerte_chute():
-    """si bébé tombé : alèrte et logo danger jusqu'à ce que le parent appuie sur A ou B."""
+    """Le bébé est tombé : sirène et logo danger jusqu'à ce que le parent appuie sur A ou B."""
     button_a.was_pressed()      # on vide les appuis d'avant
     button_b.was_pressed()
     music.play(music.DADADADUM, wait=False, loop=True)
     while not (button_a.was_pressed() or button_b.was_pressed()):
+        parler("danger, danger, danger")
         show_image(IMG_DANGER)
     music.stop()
     while button_a.is_pressed() or button_b.is_pressed():
         sleep(50)               # on attend que le doigt se lève, sinon ça compterait une dose
     etat_bebe(str(baby_state))
 
-        
 def radio_parent():
     global baby_state, milk_count, connexion_key, connexion_established, nonce_counter
     paquet = radio.receive()
     if paquet is None:
         return
+    
+    # début : demande de connexion = l'enfant vient d'être (re)branché. On la traite EN PREMIER.
+    # Avant, receive_packet vérifiait d'abord le nonce : le nonce 1 de l'enfant était déjà dans nonce_list -> refusé comme "rejeu" -> le parent ne répondait plus jamais.
+    type, longueur, contenu = unpack_data(paquet, key)     # unpack_data déchiffre et découpe, sans toucher aux nonces
+    if type == "01" and ":" in contenu:
+        challenge = contenu.split(":", 1)[1]               # .split(":", 1) = coupe au premier ":" -> nonce d'un côté, challenge de l'autre
+        if challenge.isdigit() and len(challenge) <= 6:    # le challenge est un nombre de 6 chiffres maximum
+            nonce_list.clear()                             # nouvelle session : on repart de zéro
+            nonce_counter = 0
+            reponse = answer_challenge(key, challenge)     # envoie le hash et prépare la nouvelle clé de session
+            connexion_key = key + reponse
+            connexion_established = True
+            etat_bebe(str(baby_state))
+            envoyer_lait()                                 # l'enfant repart de 0 : on lui renvoie la quantité de lait
+            return
     
     if connexion_key is not None:
         type, longueur, message = receive_packet(paquet, connexion_key)
@@ -347,29 +369,29 @@ def radio_parent():
                 etat_bebe(message)
                 if message == "2":
                     show_image(IMG_DANGER)
-                    music.play(music.BA_DING, wait=False)
+                    parler("baby very agitated")
                     etat_bebe(message)
             elif type == "04" and message.isdigit():
                 milk_count = int(message)
             elif type == "05":
                 if message == "1":
                     display.show(Image.SAD)
-                    music.play(music.WAWAWAWAA, wait=False)
+                    parler("baby is crying")
                 else:
                     etat_bebe(str(baby_state))
             elif type == "07":
-				memoriser_temperature(message)
+                memoriser_temperature(message)
                 if message.startswith("TROP_CHAUD"):
                     show_image(IMG_HOT)
-                    music.play(music.BA_DING, wait=False)
+                    parler("too hot")
                     sleep(600)
                     etat_bebe(str(baby_state))
                 elif message.startswith("TROP_FROID"):
                     show_image(IMG_COLD)
-                    music.play(music.BA_DING, wait=False)
+                    parler("too cold")
                     sleep(600)
                     etat_bebe(str(baby_state))
-			elif type == "08":
+            elif type == "08":
                 alerte_chute()
             return
 
@@ -383,18 +405,18 @@ def radio_parent():
         etat_bebe(str(baby_state))
                     
 def compter_biberons():
-    global milk_count   
+    global milk_count
     if button_a.is_pressed() and button_b.is_pressed():
         milk_count = 0
-		button_a.was_pressed()      # sinon le A de ce reset compterait une dose au tour suivant
+        button_a.was_pressed()      # sinon le A de ce reset compterait une dose au tour suivant
         button_b.was_pressed()
         show_image(IMG_BIBERON)
         display.show(milk_count)
         if connexion_key:
             send_packet(connexion_key, "04", str(milk_count))
-		while button_a.is_pressed() or button_b.is_pressed():
+        while button_a.is_pressed() or button_b.is_pressed():
             sleep(50)  #permet d'éviter que la suite se déclenche si on relâche le A ou le B un peu avant l'autre
-        sleep(700)
+        sleep(300)
         etat_bebe(str(baby_state)) #pour éviter que le milk_count reste affiché en permanence et qu'on ne voie plus l'agitement du bébé
 
     elif button_a.is_pressed():
@@ -417,19 +439,19 @@ def compter_biberons():
             sleep(300)
             etat_bebe(str(baby_state))
         button_a.was_pressed()  # on vide la mémoire de l'appui
-            
+
     elif button_b.was_pressed():
-		if milk_count > 0:     #pour ne pas aller dans les négatifs
+        if milk_count > 0:     #pour ne pas aller dans les négatifs
             milk_count -= 1
         display.show(milk_count)
         if connexion_key:
             send_packet(connexion_key, "04", str(milk_count))
-        sleep(700)
+        sleep(300)
         etat_bebe(str(baby_state))
         
     elif accelerometer.was_gesture("shake"):    #pour vérifier le nombre de biberons il faut secouer le micro:bit
         display.show(milk_count)
-        sleep(1000)
+        sleep(500)
         etat_bebe(str(baby_state))
 
 
@@ -447,11 +469,11 @@ def main():
         else:
             sleep(100)
     etat_bebe(str(baby_state))
-	envoyer_lait()
-	dernier_envoi_lait = running_time()
+    envoyer_lait()
+    dernier_envoi_lait = running_time()
     while True:
         radio_parent()
-		if running_time() - dernier_envoi_lait > 20000:    # signe de vie pour l'enfant pour pas qu'il se reconnecte toutes les 2min
+        if running_time() - dernier_envoi_lait > 20000:    # signe de vie pour l'enfant
             envoyer_lait()
             dernier_envoi_lait = running_time()
         compter_biberons()
