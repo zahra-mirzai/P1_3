@@ -57,18 +57,6 @@ IMG_HOT = Image('09090:'
                 '09900')
 
 
-#----------------------Entre ces pointillés c'est du code qu'on peut ajouter/ ne fait pas partie du squelette fourni par le staff UCL-------------------------------
-
-#_____________________________________Code1__________________________________________________________________________________________________
-# Ce morceau de code là, peut être encore amélioré et y a un problème de son avec l'émission de la music, ça beugue au début, à corriger
-# Sert à détecter les sons pour afficher un msg qu'on peut éventuellement remplacer par un logo
-# Le seuil de chaque volume détecté, je l'ai choisi sur base de rien du tout donc à voir si ça correspond à la réalité
-# Le thème des musiques est à changer car c'est des sons de jeux qui ne correspond pas à la situation au moment t
-
-
-#________________________________________________Fin du code 1__________________________________________________________________________________________________
-#---------------------------------------------------------------------------------------------------------------------------------------------------------------
-
 def hashing(string):
 	"""
 	Hachage d'une chaîne de caractères fournie en paramètre.
