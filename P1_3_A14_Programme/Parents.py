@@ -410,7 +410,6 @@ def compter_biberons():
         milk_count = 0
         button_a.was_pressed()      # sinon le A de ce reset compterait une dose au tour suivant
         button_b.was_pressed()
-        show_image(IMG_BIBERON)
         display.show(milk_count)
         if connexion_key:
             send_packet(connexion_key, "04", str(milk_count))
@@ -432,7 +431,6 @@ def compter_biberons():
                 sleep(50)
         else:
             milk_count += 1
-            show_image(IMG_BIBERON)
             display.show(milk_count)
             if connexion_key:
                 send_packet(connexion_key, "04", str(milk_count))
