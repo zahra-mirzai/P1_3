@@ -16,8 +16,9 @@ milk_count = 0
 set_volume(120)
 
 # Types : 01 connexion, 02 confirmation, 03 état d'éveil, 04 lait, 05 pleurs, 06 berceuse
-list_type = ["01", "02", "03", "04", "05", "06", "07"]
+list_type = ["01", "02", "03", "04", "05", "06", "07", "08"]
 MSG_TEMP = "07"
+MSG_CHUTE = "08"
 dernier_etat = 0
 
 # Seuils de détection : À CALIBRER si nécessaire
@@ -33,18 +34,18 @@ dernier_etat_temp = ""
 dernier_envoi_temp = -30000
 dernier_son_apaisement = -10000
 
+#Pour la détection de chute: gros boom (ou chute libre) -> silence -> pleurs
+SEUIL_BOOM = 200           # niveau sonore d'un gros boom
+SEUIL_SILENCE = 50         # en dessous de ça on considère que c'est le silence
+NB_MESURES_SILENCE = 15    # 15 mesures x 100 ms = 1,5 s de silence d'affilée
+NB_MESURES_PLEURS = 10     # 10 mesures bruyantes = 1 s de pleurs
+chute_etape = 0            # 0 : rien, 1 : on attend le silence, 2 : on attend les pleurs
+chute_instant = 0          # moment où on est passé à l'étape actuelle
+chute_calme = 0
+chute_cris = 0
+chute_detectee = False
 
-#----------------------Entre ces pointillés c'est du code qu'on peut ajouter/ ne fait pas partie du squelette fourni par le staff UCL-------------------------------
 
-#_____________________________________Code1__________________________________________________________________________________________________
-# Ce morceau de code là, peut être encore amélioré et y a un problème de son avec l'émission de la music, ça beugue au début, à corriger
-# Sert à détecter les sons pour afficher un msg qu'on peut éventuellement remplacer par un logo
-# Le seuil de chaque volume détecté, je l'ai choisi sur base de rien du tout donc à voir si ça correspond à la réalité
-# Le thème des musiques est à changer car c'est des sons de jeux qui ne correspond pas à la situation au moment t
-
-
-#________________________________________________Fin du code 1__________________________________________________________________________________________________
-#---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def hashing(string):
 	"""
@@ -256,9 +257,46 @@ def temperature_chambre(cle_session, temp_min=TEMP_MIN, temp_max=TEMP_MAX):
             dernier_etat_temp = etat
             dernier_envoi_temp = maintenant
     else:
+        # quand tout va bien on envoie quand même la température de temps en temps, et tout de suite quand on revient à la normale
+        if (dernier_etat_temp != "STABLE" or maintenant - dernier_envoi_temp > 30000) and cle_session:
+            send_packet(cle_session, MSG_TEMP, etat + ":" + str(temp))
+            dernier_envoi_temp = maintenant
         dernier_etat_temp = "STABLE"
 
     return etat
+
+def detecter_chute(niveau, tombe):
+    """
+    Cherche la suite : gros boom (ou chute libre), puis silence, puis pleurs.
+    Appelée à chaque mesure (toutes les 100 ms) avec le niveau sonore.
+    Met chute_detectee à True quand les trois étapes se sont suivies.
+    """
+    global chute_etape, chute_instant, chute_calme, chute_cris, chute_detectee
+    maintenant = running_time()
+    if chute_etape == 0:
+        if tombe or niveau > SEUIL_BOOM:
+            chute_etape = 1
+            chute_instant = maintenant
+            chute_calme = 0
+    elif chute_etape == 1:
+        if maintenant - chute_instant > 5000:      # jamais de silence : fausse alerte
+            chute_etape = 0
+        elif niveau < SEUIL_SILENCE:
+            chute_calme += 1
+            if chute_calme >= NB_MESURES_SILENCE:
+                chute_etape = 2
+                chute_instant = maintenant
+                chute_cris = 0
+        else:
+            chute_calme = 0                        # le silence doit être continu
+    elif chute_etape == 2:
+        if maintenant - chute_instant > 15000:     # pas de pleurs : on abandonne
+            chute_etape = 0
+        elif niveau > SEUIL_BRUIT:
+            chute_cris += 1
+            if chute_cris >= NB_MESURES_PLEURS:
+                chute_etape = 0
+                chute_detectee = True
 
 def analyze():
     """
@@ -274,14 +312,19 @@ def analyze():
         handle_incoming()
         if button_b.was_pressed():
             display.show(milk_count)
-        if accelerometer.was_gesture("freefall"):
+		niveau = microphone.sound_level()
+        tombe = accelerometer.was_gesture("freefall")
+		detecter_chute(niveau, tombe)
+        if chute_detectee:
+            return "2", "1"
+        if tombe:
             return "2", "0"
         x, y, z = accelerometer.get_values()
         delta = abs(x - x0) + abs(y - y0) + abs(z - z0)
         if delta > SEUIL_MOUVEMENT:
             mouvements += 1
         x0, y0, z0 = x, y, z
-        if microphone.sound_level() > SEUIL_BRUIT:
+        if niveau > SEUIL_BRUIT:
             bruit += 1
     pleurs = "0"
     if bruit >= NB_BRUIT_MIN:
@@ -334,7 +377,7 @@ def jouer_berceuse():
 #---------------------------------------------------------------------------------------------------------
 
 def main():
-    global connexion_key, dernier_recu, nonce_counter
+    global connexion_key, dernier_recu, nonce_counter, chute_detectee
     radio.on()
     display.show(Image.HEART_SMALL)
 	
@@ -363,6 +406,10 @@ def main():
         if pleurs != pleurs_precedent:
             send_packet(connexion_key, "05", pleurs)
             pleurs_precedent = pleurs
+			
+		if chute_detectee:
+            send_packet(connexion_key, MSG_CHUTE, "1")
+            chute_detectee = False
    
         if running_time() - dernier_recu > 120000: #déconnexion si aucun message du parent depuis 2 minutes
             display.show(Image.NO)
